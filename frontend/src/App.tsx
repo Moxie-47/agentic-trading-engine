@@ -7,6 +7,12 @@ import PropagationGraphView from './pages/PropagationGraphView';
 import NewsIntelligenceView from './pages/NewsIntelligenceView';
 import CognitiveEventStream from './pages/CognitiveEventStream';
 import ContradictionMonitor from './pages/ContradictionMonitor';
+import CausalityGraphView from './pages/CausalityGraphView';
+import AgentActivityMonitor from './pages/AgentActivityMonitor';
+import ConfidenceHeatmap from './pages/ConfidenceHeatmap';
+import ReplayTimelineView from './pages/ReplayTimelineView';
+import SearchIntelligenceView from './pages/SearchIntelligenceView';
+import BeliefMutationAudit from './pages/BeliefMutationAudit';
 import { useWebSocket } from './hooks/useWebSocket';
 
 export default function App() {
@@ -23,6 +29,12 @@ export default function App() {
             <Route path="/news" element={<NewsIntelligenceView />} />
             <Route path="/events" element={<CognitiveEventStream />} />
             <Route path="/contradictions" element={<ContradictionMonitor />} />
+            <Route path="/heatmap" element={<ConfidenceHeatmap />} />
+            <Route path="/causality" element={<CausalityGraphView />} />
+            <Route path="/agents" element={<AgentActivityMonitor />} />
+            <Route path="/replay" element={<ReplayTimelineView />} />
+            <Route path="/search" element={<SearchIntelligenceView />} />
+            <Route path="/audit" element={<BeliefMutationAudit />} />
           </Routes>
         </div>
         <StatusBar />
