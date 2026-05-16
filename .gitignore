@@ -35,6 +35,9 @@ Thumbs.db
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
 node_modules/
 
 # Docker volumes (named volumes managed by docker; this is for bind-mount strays)
