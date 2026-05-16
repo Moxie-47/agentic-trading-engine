@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: agentic-trading
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:trading}
+    username: ${POSTGRES_USER:trading}
+    password: ${POSTGRES_PASSWORD:trading}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      timeout: 5s
+  task:
+    execution:
+      pool:
+        core-size: 10
+        max-size: 50
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+trading:
+  capital-per-trade: 1000
+  max-positions: 5
+  max-daily-loss: 500
+  stop-loss-percent: 1.0
+  target-percent: 2.0
+  market-open: "09:15"
+  market-close: "15:25"
+  paper-trading: true
+  belief:
+    decay-lambda: 0.0001
+    min-confidence: 0.05
+    max-confidence: 0.99
+    propagation-depth: 6
+    dampening-factor: 0.75
+  news:
+    fetch-interval-seconds: 120
+    max-article-age-hours: 6
+  searxng:
+    base-url: ${SEARXNG_BASE_URL:http://localhost:8888}
+    results-per-query: 10
+  agents:
+    evaluation-interval-ms: 5000
+    cooldown-ms: 30000
+  ai:
+    enabled: false
+    ollama-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    model-name: ${OLLAMA_MODEL:qwen2.5:7b}
+    temperature: 0.1
+    timeout-seconds: 30
+
+kite:
+  api-key: ${KITE_API_KEY:}
+  api-secret: ${KITE_API_SECRET:}
+  access-token: ${KITE_ACCESS_TOKEN:}
+  ws-url: wss://ws.kite.trade
+  enabled: false
+
+logging:
+  level:
+    com.agentic.trading: DEBUG
+    org.springframework: INFO
+    org.hibernate.SQL: WARN

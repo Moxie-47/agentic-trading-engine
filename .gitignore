@@ -48,3 +48,4 @@ spring-shell.log
 # Misc
 *.swp
 *.swo
+secrets_scan_*.log
