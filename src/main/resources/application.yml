@@ -55,6 +55,11 @@ trading:
   market-open: "09:15"
   market-close: "15:25"
   paper-trading: true
+  synthetic-feed:
+    enabled: true
+    tick-interval-ms: 1000
+    volatility-per-tick: 0.0015
+    initial-price: 1000.0
   belief:
     decay-lambda: 0.0001
     min-confidence: 0.05
@@ -71,18 +76,23 @@ trading:
     evaluation-interval-ms: 5000
     cooldown-ms: 30000
   ai:
-    enabled: false
-    ollama-url: ${OLLAMA_BASE_URL:http://localhost:11434}
-    model-name: ${OLLAMA_MODEL:qwen2.5:7b}
+    enabled: true
+    base-url: ${LLM_BASE_URL:http://localhost:1234/v1}
+    model-name: ${LLM_MODEL:qwen3.5-9b}
+    api-key: ${LLM_API_KEY:lm-studio}
     temperature: 0.1
-    timeout-seconds: 30
+    timeout-seconds: 120
 
 kite:
   api-key: ${KITE_API_KEY:}
   api-secret: ${KITE_API_SECRET:}
   access-token: ${KITE_ACCESS_TOKEN:}
-  ws-url: wss://ws.kite.trade
-  enabled: false
+  user-id: ${KITE_USER_ID:}
+  enabled: true
+  ticker-mode: modeFull
+  max-reconnect-retries: 10
+  max-reconnect-interval-sec: 30
+  instrument-tokens: []
 
 logging:
   level:

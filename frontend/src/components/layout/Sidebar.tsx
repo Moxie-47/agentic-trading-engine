@@ -2,6 +2,12 @@ import { NavLink } from 'react-router-dom';
 
 const sections = [
   {
+    label: 'trading',
+    items: [
+      { to: '/trading',         label: 'Trading Analysis' },
+    ],
+  },
+  {
     label: 'overview',
     items: [
       { to: '/',                label: 'Dashboard' },
@@ -31,6 +37,12 @@ const sections = [
     items: [
       { to: '/replay',          label: 'Replay' },
       { to: '/audit',           label: 'Mutation Audit' },
+    ],
+  },
+  {
+    label: 'admin',
+    items: [
+      { to: '/zerodha/login',   label: 'Kite Session' },
     ],
   },
 ];

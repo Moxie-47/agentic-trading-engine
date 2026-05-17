@@ -9,7 +9,10 @@ export default function NewsIntelligenceView() {
   const [ticker, setTicker] = useState('');
 
   useEffect(() => {
-    fetchRecentNews(40).then(setArticles).catch(() => {});
+    const load = () => fetchRecentNews(100).then(setArticles).catch(() => {});
+    load();
+    const id = setInterval(load, 30_000);
+    return () => clearInterval(id);
   }, [setArticles]);
 
   return (
@@ -20,7 +23,7 @@ export default function NewsIntelligenceView() {
           placeholder="search title (e.g. 'infosys results')" value={query}
           onChange={e => setQuery(e.target.value)} />
         <button className="bg-slate-700 hover:bg-slate-600 px-4 py-1.5 rounded text-sm"
-          onClick={() => searchNews(query, 40).then(setArticles).catch(() => {})}>
+          onClick={() => searchNews(query, 100).then(setArticles).catch(() => {})}>
           search
         </button>
       </div>
@@ -29,11 +32,11 @@ export default function NewsIntelligenceView() {
           placeholder="TICKER" value={ticker}
           onChange={e => setTicker(e.target.value.toUpperCase())} />
         <button className="bg-slate-700 hover:bg-slate-600 px-4 py-1.5 rounded text-sm"
-          onClick={() => fetchNewsByTicker(ticker, 40).then(setArticles).catch(() => {})}>
+          onClick={() => fetchNewsByTicker(ticker, 100).then(setArticles).catch(() => {})}>
           by ticker
         </button>
         <button className="bg-slate-700 hover:bg-slate-600 px-4 py-1.5 rounded text-sm"
-          onClick={() => fetchRecentNews(40).then(setArticles).catch(() => {})}>
+          onClick={() => fetchRecentNews(100).then(setArticles).catch(() => {})}>
           reset
         </button>
       </div>

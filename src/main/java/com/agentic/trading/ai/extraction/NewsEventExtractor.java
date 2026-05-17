@@ -12,11 +12,12 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 
 /**
- * Calls Ollama to extract structured event data from news text. Guarded by
- * trading.ai.enabled (false by default) so Ollama is never invoked unless
- * the operator explicitly turns it on.
+ * Calls the LLM (LM Studio / Ollama) to extract structured event data from news text.
+ * Guarded by trading.ai.enabled and rate-limited to avoid overwhelming local models.
+ * A semaphore ensures only 1 LLM call runs at a time (local models are single-threaded).
  */
 @Service
 @RequiredArgsConstructor
@@ -28,7 +29,9 @@ public class NewsEventExtractor {
     private final ObjectProvider<ChatLanguageModel> chatModelProvider;
 
     private final TokenBucketRateLimiter rateLimiter =
-        new TokenBucketRateLimiter(10, Duration.ofMinutes(1));
+        new TokenBucketRateLimiter(3, Duration.ofMinutes(1));
+
+    private final Semaphore llmSemaphore = new Semaphore(2);
 
     public Optional<ExtractedNewsEvent> extract(String title, String content) {
         if (!props.isEnabled()) return Optional.empty();
@@ -61,6 +64,20 @@ public class NewsEventExtractor {
             }
             """.formatted(title == null ? "" : title,
                           content == null ? "" : content.substring(0, Math.min(1000, content.length())));
+        int queued = llmSemaphore.getQueueLength();
+        if (queued > 0) {
+            log.info("[AI] queued for LLM (position ~{}, available permits={})", queued + 1, llmSemaphore.availablePermits());
+        }
+        try {
+            if (!llmSemaphore.tryAcquire(2, java.util.concurrent.TimeUnit.MINUTES)) {
+                log.debug("[AI] LLM queue full after 2min wait, skip extraction");
+                return Optional.empty();
+            }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        }
+        log.info("[AI] LLM slot acquired, extracting: {}", title == null ? "?" : title.substring(0, Math.min(60, title.length())));
         try {
             String response = model.generate(prompt);
             String clean = response.replaceAll("```json", "").replaceAll("```", "").trim();
@@ -68,6 +85,8 @@ public class NewsEventExtractor {
         } catch (Exception e) {
             log.warn("[AI] extraction failed: {}", e.getMessage());
             return Optional.empty();
+        } finally {
+            llmSemaphore.release();
         }
     }
 }

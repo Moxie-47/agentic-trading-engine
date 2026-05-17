@@ -35,14 +35,8 @@ public class AggregationEngine {
     public int aggregateMinute(Instant minuteStart) {
         Instant minuteEnd = minuteStart.plus(Duration.ofMinutes(1));
 
-        // For minimal Phase 1 scope, find all symbols with ticks in this window via a single fetch.
-        // (Production version would use a per-symbol distinct query or a streaming projection.)
-        List<RawTick> ticks = rawTickRepository.findAll().stream()
-            .filter(t -> t.getTs() != null
-                && !t.getTs().isBefore(minuteStart)
-                && t.getTs().isBefore(minuteEnd)
-                && t.getSymbol() != null
-                && t.getLastPrice() != null)
+        List<RawTick> ticks = rawTickRepository.findByTimestampBetween(minuteStart, minuteEnd).stream()
+            .filter(t -> t.getSymbol() != null && t.getLastPrice() != null)
             .toList();
 
         if (ticks.isEmpty()) return 0;

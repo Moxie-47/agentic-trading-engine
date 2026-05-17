@@ -7,21 +7,26 @@ The system ingests Zerodha Kite ticks, aggregates candles, maintains event-sourc
 ## Quick start
 
 ```bash
-# 1. Bring up infrastructure (Postgres/TimescaleDB pg16, Valkey, SearXNG)
-docker-compose up -d
+# One command — starts Docker, LM Studio, backend, frontend:
+./start.sh
 
-# 2. Configure environment (see "Required env vars" below)
-# Create .env in repo root (gitignored). Do NOT commit it.
+# Without AI:
+./start.sh --no-ai
 
-# 3. Build + run backend (Java 21 required; Maven wrapper bundled)
-JAVA_HOME=/path/to/java-21 ./mvnw spring-boot:run
-
-# 4. Run frontend (separate terminal)
-cd frontend && npm install && npm run build  # production build
-cd frontend && npm run dev                    # dev server on 5173
+# Stop everything:
+./start.sh --stop
 ```
 
-Backend: http://localhost:8080 — Frontend: http://localhost:5173 — SearXNG: http://localhost:8888
+### Manual start (if you prefer)
+
+```bash
+docker-compose up -d                          # 1. Infrastructure
+# Create .env in repo root (see env vars below)
+./mvnw spring-boot:run                        # 2. Backend (:8080)
+cd frontend && npm install && npm run dev      # 3. Frontend (:3000)
+```
+
+Backend: http://localhost:8080 — Frontend: http://localhost:3000 — SearXNG: http://localhost:8888
 
 ## End-to-end smoke
 
@@ -43,7 +48,25 @@ Create `.env` in the repo root. **Do not commit it.** `.gitignore` already exclu
 ### Zerodha Kite Connect
 - `KITE_API_KEY` — from Kite Connect developer console
 - `KITE_API_SECRET` — paired secret
-- `KITE_ACCESS_TOKEN` — daily access token (rotate each morning)
+- `KITE_ACCESS_TOKEN` — optional. Seeds the first session if you already have a token from a manual exchange. Otherwise use the frontend OAuth flow (below).
+- `KITE_USER_ID` — optional. Convenience only; auto-populated on successful FE exchange.
+
+#### Daily token rotation via the frontend
+
+Kite access tokens expire ~6 AM IST. To refresh without editing `.env`:
+
+1. On Zerodha's developer console, set the app's **Redirect URL** to
+   `http://localhost:3000/zerodha/login` (or your deployed frontend equivalent).
+2. In the dashboard sidebar, open **admin → Kite Session**.
+3. Click **Open Kite Login** → log in with Zerodha credentials + 2FA.
+4. Kite redirects back to `/zerodha/login?request_token=…`. The page auto-detects
+   the token, calls `POST /api/kite/auth/exchange`, and persists the new
+   `access_token` into the `kite_sessions` table. The backend `KiteSessionManager`
+   prefers the active DB row over `KITE_ACCESS_TOKEN`, so the ticker picks up
+   the new token on next reconnect (no app restart required).
+
+The `access_token` never leaves the server — only `userId` and `issuedAt`
+metadata are returned to the frontend.
 
 ### Database (matches docker-compose defaults)
 - `POSTGRES_HOST=localhost`

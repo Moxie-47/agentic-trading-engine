@@ -35,4 +35,13 @@ public interface PositionRepository extends JpaRepository<Position, UUID> {
     @Query("select count(p) from Position p where p.state = :state and p.closedAt > :since")
     long countByStateAndClosedAtAfter(@Param("state") PositionState state,
                                        @Param("since") Instant since);
+
+    @Query("""
+        select p from Position p
+        where p.closedAt is not null and p.closedAt >= :from and p.closedAt < :to
+    """)
+    List<Position> findClosedBetween(@Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("select count(p) from Position p where p.hypothesisId = :hypothesisId")
+    long countByHypothesisId(@Param("hypothesisId") UUID hypothesisId);
 }

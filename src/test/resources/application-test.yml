@@ -1,0 +1,68 @@
+spring:
+  jpa:
+    open-in-view: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  main:
+    allow-bean-definition-overriding: true
+  task:
+    scheduling:
+      pool:
+        size: 1
+    execution:
+      pool:
+        core-size: 2
+        max-size: 4
+
+trading:
+  scheduling:
+    enabled: false
+  capital-per-trade: 1000
+  max-positions: 5
+  max-daily-loss: 500
+  paper-trading: true
+  synthetic-feed:
+    enabled: false
+    tick-interval-ms: 100
+    volatility-per-tick: 0.0015
+    initial-price: 1000.0
+    seed: 42
+  belief:
+    decay-lambda: 0.0001
+    min-confidence: 0.05
+    max-confidence: 0.99
+    propagation-depth: 6
+    dampening-factor: 0.75
+  news:
+    fetch-interval-seconds: 3600
+    max-article-age-hours: 6
+  searxng:
+    base-url: http://localhost:0
+    results-per-query: 5
+  agents:
+    evaluation-interval-ms: 5000
+    cooldown-ms: 30000
+  ai:
+    enabled: false
+    base-url: http://localhost:1234/v1
+    model-name: qwen3.5-9b
+    api-key: lm-studio
+    temperature: 0.0
+    timeout-seconds: 30
+
+kite:
+  enabled: false
+  api-key: ""
+  api-secret: ""
+  ticker-mode: modeFull
+  max-reconnect-retries: 1
+  max-reconnect-interval-sec: 5
+  instrument-tokens: []
+
+logging:
+  level:
+    com.agentic.trading: DEBUG
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.testcontainers: INFO

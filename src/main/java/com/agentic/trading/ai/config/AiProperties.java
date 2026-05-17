@@ -7,8 +7,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "trading.ai")
 public class AiProperties {
     private boolean enabled = false;
-    private String ollamaUrl = "http://localhost:11434";
-    private String modelName = "qwen2.5:7b";
+    private String baseUrl = "http://localhost:1234/v1";
+    private String modelName = "qwen3.5-9b";
+    private String apiKey = "lm-studio";
     private double temperature = 0.1;
     private int timeoutSeconds = 30;
 }

@@ -13,6 +13,8 @@ import ConfidenceHeatmap from './pages/ConfidenceHeatmap';
 import ReplayTimelineView from './pages/ReplayTimelineView';
 import SearchIntelligenceView from './pages/SearchIntelligenceView';
 import BeliefMutationAudit from './pages/BeliefMutationAudit';
+import KiteAuthView from './pages/KiteAuthView';
+import TradingAnalysisView from './pages/TradingAnalysisView';
 import { useWebSocket } from './hooks/useWebSocket';
 
 export default function App() {
@@ -35,6 +37,8 @@ export default function App() {
             <Route path="/replay" element={<ReplayTimelineView />} />
             <Route path="/search" element={<SearchIntelligenceView />} />
             <Route path="/audit" element={<BeliefMutationAudit />} />
+            <Route path="/trading" element={<TradingAnalysisView />} />
+            <Route path="/zerodha/login" element={<KiteAuthView />} />
           </Routes>
         </div>
         <StatusBar />

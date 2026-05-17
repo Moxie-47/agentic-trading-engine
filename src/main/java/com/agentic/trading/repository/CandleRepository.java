@@ -49,4 +49,14 @@ public interface CandleRepository extends JpaRepository<Candle, Candle.CandleId>
         order by c.ts desc limit 1
     """)
     Optional<Candle> findLatest(@Param("symbol") String symbol, @Param("interval") String interval);
+
+    @Query("""
+        select distinct c.symbol from Candle c
+        where c.interval = :interval
+          and c.ts between :from and :to
+    """)
+    List<String> findDistinctSymbolsByIntervalAndTimestampBetween(
+        @Param("interval") String interval,
+        @Param("from") Instant from,
+        @Param("to") Instant to);
 }

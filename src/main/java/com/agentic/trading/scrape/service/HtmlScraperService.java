@@ -2,6 +2,7 @@ package com.agentic.trading.scrape.service;
 
 import com.agentic.trading.scrape.dto.ScrapedArticle;
 import com.agentic.trading.util.DomainRateLimiter;
+import com.agentic.trading.util.InsecureSsl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
@@ -27,9 +28,9 @@ public class HtmlScraperService {
     private final PaywallDetector paywallDetector;
     private final DomainRateLimiter domainRateLimiter;
 
-    private static final int TIMEOUT_MS = 8000;
+    private static final int TIMEOUT_MS = 12000;
     private static final String USER_AGENT =
-        "Mozilla/5.0 (compatible; AgenticTradingBot/0.1; +http://localhost)";
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
     public Optional<ScrapedArticle> scrape(String url) {
         if (url == null || url.isBlank()) return Optional.empty();
@@ -39,8 +40,12 @@ public class HtmlScraperService {
 
             Document doc = Jsoup.connect(url)
                 .userAgent(USER_AGENT)
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .referrer("https://www.google.com/")
                 .timeout(TIMEOUT_MS)
                 .followRedirects(true)
+                .sslSocketFactory(InsecureSsl.factory())
                 .get();
 
             if (paywallDetector.isPaywalled(doc, url)) {

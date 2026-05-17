@@ -1,5 +1,6 @@
 package com.agentic.trading.news.scheduler;
 
+import com.agentic.trading.ai.orchestration.AiOrchestrationService;
 import com.agentic.trading.constant.WebSocketTopics;
 import com.agentic.trading.eventsourcing.entity.CognitiveEventType;
 import com.agentic.trading.eventsourcing.publisher.CognitiveEventPublisher;
@@ -53,6 +54,7 @@ public class NewsRefreshScheduler {
     private final NewsToBeliefBridge beliefBridge;
     private final CognitiveEventPublisher eventPublisher;
     private final SimpMessagingTemplate broker;
+    private final AiOrchestrationService aiOrchestrationService;
 
     @Scheduled(fixedRateString = "${trading.news.fetch-interval-seconds:120}000",
                initialDelay = 30000)
@@ -86,8 +88,13 @@ public class NewsRefreshScheduler {
         if (deduplicationService.isDuplicateByUrl(entry.getUrl())) return;
 
         Optional<ScrapedArticle> scraped = scraperService.scrape(entry.getUrl());
-        String content = scraped.map(ScrapedArticle::getBody).orElse(entry.getDescription());
-        if (content == null || content.length() < 100) return;
+        String content = scraped.map(ScrapedArticle::getBody).orElse(null);
+        if (content == null || content.length() < 100) {
+            // Fallback: use title + RSS description when scrape fails (403/paywall)
+            String desc = entry.getDescription() != null ? entry.getDescription() : "";
+            content = entry.getTitle() + ". " + desc;
+        }
+        if (content.length() < 40) return;
 
         String normalized = normalizer.normalize(content);
         String hash = deduplicationService.sha256(normalized);
@@ -129,6 +136,8 @@ public class NewsRefreshScheduler {
         if (Math.abs(sentiment) > 0.1) {
             beliefBridge.processSentimentToBeliefs(article, cognitiveId);
         }
+
+        aiOrchestrationService.extractIfEligible(article, cognitiveId);
 
         if (relevance > 0.7) {
             try {

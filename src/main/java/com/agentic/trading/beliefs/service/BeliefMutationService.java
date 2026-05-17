@@ -8,6 +8,7 @@ import com.agentic.trading.eventsourcing.publisher.CognitiveEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,7 @@ public class BeliefMutationService {
     private final BeliefMutationLogRepository mutationLogRepo;
     private final CognitiveEventPublisher eventPublisher;
     private final SimpMessagingTemplate broker;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Value("${trading.belief.dampening-factor:0.75}")
     private double dampeningFactor;
@@ -204,6 +206,12 @@ public class BeliefMutationService {
             broker.convertAndSend(com.agentic.trading.constant.WebSocketTopics.BELIEFS, msg);
         } catch (Exception e) {
             log.warn("[WS] broadcast failed: {}", e.getMessage());
+        }
+        try {
+            applicationEventPublisher.publishEvent(
+                new BeliefMutatedAppEvent(type, key, field, oldV, newV, source));
+        } catch (Exception e) {
+            log.debug("[APP-EVENT] publish failed: {}", e.getMessage());
         }
     }
 }

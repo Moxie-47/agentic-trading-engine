@@ -20,16 +20,21 @@ import com.agentic.trading.hypothesis.repository.TradeHypothesisRepository;
 import com.agentic.trading.service.MarketDataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Paper trading runtime.
@@ -58,18 +63,43 @@ public class PaperTradingEngine {
     private final DailyRiskStatsRepository riskStatsRepo;
     private final SimpMessagingTemplate broker;
 
+    /** Self-injection for transactional self-invocation; required so
+     *  enterIfFresh runs in its own REQUIRES_NEW transaction even when called
+     *  from a method on this same bean. */
+    @Autowired @Lazy
+    private PaperTradingEngine self;
+
     @Value("${trading.paper-trading:true}")
     private boolean paperTradingMode;
 
     @Scheduled(fixedRate = 300_000, initialDelay = 120_000)
-    @Transactional
     public void evaluateEntries() {
         for (TradeHypothesis h : hypothesisRepo.findByStateIn(
             List.of(HypothesisState.REINFORCED, HypothesisState.STABLE))) {
-            if (positionRepository.existsByHypothesisIdAndStateIn(h.getId(),
-                List.of(PositionState.ENTERING, PositionState.ACTIVE))) continue;
-            ExecutionDecision d = decisionEngine.evaluate(h);
-            if ("ENTER".equals(d.getDecisionType())) enterPosition(h);
+            self.enterIfFresh(h.getId());
+        }
+    }
+
+    /**
+     * Per-hypothesis entry attempt in its own transaction. The partial unique
+     * index ux_positions_open_hypothesis (V15) guarantees no two open positions
+     * for the same hypothesis; the DataIntegrityViolationException catch handles
+     * the concurrent-evaluate race.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void enterIfFresh(UUID hypothesisId) {
+        TradeHypothesis h = hypothesisRepo.findById(hypothesisId).orElse(null);
+        if (h == null) return;
+        if (h.getState() != HypothesisState.REINFORCED && h.getState() != HypothesisState.STABLE) return;
+        if (positionRepository.existsByHypothesisIdAndStateIn(h.getId(),
+            List.of(PositionState.ENTERING, PositionState.ACTIVE))) return;
+        ExecutionDecision d = decisionEngine.evaluate(h);
+        if (!"ENTER".equals(d.getDecisionType())) return;
+        try {
+            enterPosition(h);
+        } catch (DataIntegrityViolationException race) {
+            log.debug("[PAPER] lost entry race for hypothesis {} (open position already exists)",
+                h.getId());
         }
     }
 
@@ -98,11 +128,15 @@ public class PaperTradingEngine {
     private void enterPosition(TradeHypothesis h) {
         Double entryPrice = marketDataService.getLastPrice(h.getSymbol());
         if (entryPrice == null || entryPrice <= 0) {
-            log.debug("[PAPER] no price for {} - skip entry", h.getSymbol());
+            log.warn("[PAPER] no price for {} - skip entry (price={})", h.getSymbol(), entryPrice);
             return;
         }
         int quantity = sizer.sharesFor(h, entryPrice);
-        if (quantity <= 0) return;
+        if (quantity <= 0) {
+            log.warn("[PAPER] zero quantity for {} entry @ {} (capital sizing returned 0)",
+                h.getSymbol(), entryPrice);
+            return;
+        }
 
         Position position = Position.builder()
             .symbol(h.getSymbol())

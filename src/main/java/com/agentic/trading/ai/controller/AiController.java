@@ -44,7 +44,7 @@ public class AiController {
     public Map<String, Object> status() {
         return Map.of(
             "enabled", props.isEnabled(),
-            "ollamaUrl", props.getOllamaUrl(),
+            "baseUrl", props.getBaseUrl(),
             "model", props.getModelName(),
             "temperature", props.getTemperature(),
             "timeoutSeconds", props.getTimeoutSeconds()

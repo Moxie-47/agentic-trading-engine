@@ -28,4 +28,11 @@ public interface RawTickRepository extends JpaRepository<RawTick, RawTick.RawTic
         order by t.ts desc limit 1
     """)
     Optional<RawTick> findLatestBySymbol(@Param("symbol") String symbol);
+
+    @Query("""
+        select t from RawTick t
+        where t.ts >= :from and t.ts < :to
+        order by t.ts asc
+    """)
+    List<RawTick> findByTimestampBetween(@Param("from") Instant from, @Param("to") Instant to);
 }

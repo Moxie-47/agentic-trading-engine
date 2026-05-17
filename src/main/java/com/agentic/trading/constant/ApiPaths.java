@@ -24,4 +24,5 @@ public final class ApiPaths {
     public static final String META = API_ROOT + "/meta";
     public static final String REPLAY = API_ROOT + "/replay";
     public static final String AI = API_ROOT + "/ai";
+    public static final String KITE = API_ROOT + "/kite";
 }

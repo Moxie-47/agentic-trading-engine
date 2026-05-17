@@ -3,6 +3,7 @@ package com.agentic.trading.news.service;
 import com.agentic.trading.news.dto.RssEntry;
 import com.agentic.trading.news.entity.NewsSource;
 import com.agentic.trading.news.repository.NewsSourceRepository;
+import com.agentic.trading.util.InsecureSsl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
@@ -28,9 +29,9 @@ public class NewsIngestionService {
 
     private final NewsSourceRepository sourceRepository;
 
-    private static final int TIMEOUT_MS = 8000;
+    private static final int TIMEOUT_MS = 12000;
     private static final String USER_AGENT =
-        "Mozilla/5.0 (compatible; AgenticTradingBot/0.1; +http://localhost)";
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
     public List<RssEntry> fetchAllRssEntries() {
         List<NewsSource> sources = sourceRepository.findByIsActiveTrue();
@@ -38,7 +39,9 @@ public class NewsIngestionService {
         for (NewsSource src : sources) {
             if (!"RSS".equalsIgnoreCase(src.getSourceType())) continue;
             try {
-                all.addAll(fetchRss(src));
+                List<RssEntry> entries = fetchRss(src);
+                log.debug("[NEWS] {} returned {} entries", src.getSourceName(), entries.size());
+                all.addAll(entries);
             } catch (Exception e) {
                 log.warn("[NEWS] RSS fetch failed for {}: {}", src.getSourceName(), e.getMessage());
             }
@@ -50,8 +53,14 @@ public class NewsIngestionService {
         if (source.getRssUrl() == null || source.getRssUrl().isBlank()) return List.of();
         Document doc = Jsoup.connect(source.getRssUrl())
             .userAgent(USER_AGENT)
+            .header("Accept", "application/rss+xml, application/xml, text/xml, */*")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .header("Cache-Control", "no-cache")
+            .referrer("https://www.google.com/")
             .timeout(TIMEOUT_MS)
             .ignoreContentType(true)
+            .followRedirects(true)
+            .sslSocketFactory(InsecureSsl.factory())
             .parser(org.jsoup.parser.Parser.xmlParser())
             .get();
 
