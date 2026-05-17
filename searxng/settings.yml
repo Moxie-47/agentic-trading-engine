@@ -25,6 +25,9 @@ search:
     - html
     - json
 
+outgoing:
+  verify: false
+
 ui:
   static_use_hash: true
   default_theme: simple
