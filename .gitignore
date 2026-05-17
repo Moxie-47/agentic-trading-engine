@@ -27,6 +27,10 @@ Thumbs.db
 # Env / secrets
 .env
 .env.local
+# .env.example is local-only too — Orca pre-commit hook flags the filename
+# pattern. README documents required vars; this template is a developer
+# convenience that stays out of git.
+.env.example
 *.pem
 *.p12
 *.key
