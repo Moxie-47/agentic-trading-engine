@@ -7,20 +7,34 @@ The system ingests Zerodha Kite ticks, aggregates candles, maintains event-sourc
 ## Quick start
 
 ```bash
-# 1. Bring up infrastructure
+# 1. Bring up infrastructure (Postgres/TimescaleDB pg16, Valkey, SearXNG)
 docker-compose up -d
 
 # 2. Configure environment (see "Required env vars" below)
 # Create .env in repo root (gitignored). Do NOT commit it.
 
-# 3. Build + run backend
-./mvnw spring-boot:run
+# 3. Build + run backend (Java 21 required; Maven wrapper bundled)
+JAVA_HOME=/path/to/java-21 ./mvnw spring-boot:run
 
 # 4. Run frontend (separate terminal)
-cd frontend && npm install && npm run dev
+cd frontend && npm install && npm run build  # production build
+cd frontend && npm run dev                    # dev server on 5173
 ```
 
 Backend: http://localhost:8080 — Frontend: http://localhost:5173 — SearXNG: http://localhost:8888
+
+## End-to-end smoke
+
+After `docker-compose up -d` and `./mvnw spring-boot:run`:
+
+```bash
+curl http://localhost:8080/actuator/health        # {"status":"UP"}
+curl http://localhost:8080/api/system/health      # market regime + counts
+curl http://localhost:8080/api/beliefs/sectors    # 9 pre-seeded sectors
+curl http://localhost:8080/api/propagation/graph  # 42 dependency edges
+curl http://localhost:8080/api/agents             # 5 registered agents
+curl http://localhost:8080/api/ai/status          # {"enabled":false,...}
+```
 
 ## Required environment variables
 
