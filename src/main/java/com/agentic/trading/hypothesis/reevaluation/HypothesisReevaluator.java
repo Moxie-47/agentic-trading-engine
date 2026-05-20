@@ -7,6 +7,9 @@ import com.agentic.trading.beliefs.repository.TickerBeliefStateRepository;
 import com.agentic.trading.constant.WebSocketTopics;
 import com.agentic.trading.eventsourcing.entity.CognitiveEventType;
 import com.agentic.trading.eventsourcing.publisher.CognitiveEventPublisher;
+import com.agentic.trading.execution.entity.Position;
+import com.agentic.trading.execution.lifecycle.PositionState;
+import com.agentic.trading.execution.repository.PositionRepository;
 import com.agentic.trading.hypothesis.entity.TradeHypothesis;
 import com.agentic.trading.hypothesis.lifecycle.HypothesisLifecycleManager;
 import com.agentic.trading.hypothesis.lifecycle.HypothesisState;
@@ -19,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -32,6 +36,7 @@ public class HypothesisReevaluator {
     private final CognitiveEventPublisher eventPublisher;
     private final HypothesisLifecycleManager lifecycle;
     private final SimpMessagingTemplate broker;
+    private final PositionRepository positionRepository;
 
     @Scheduled(fixedRate = 60_000, initialDelay = 90_000)
     @Transactional
@@ -47,7 +52,7 @@ public class HypothesisReevaluator {
                 lifecycle.invalidate(h, "Market regime PANIC");
                 continue;
             }
-            double newConfidence = belief.getBullishConfidence();
+            double newConfidence = applyPricePenalty(h, belief.getBullishConfidence());
             double contra = belief.getContradictionScore() == null ? 0 : belief.getContradictionScore();
             HypothesisState newState = computeNewState(h.getState(), newConfidence, contra);
             if (!equalDouble(newConfidence, h.getConfidence()) || newState != h.getState()) {
@@ -82,6 +87,53 @@ public class HypothesisReevaluator {
                     h.getSymbol(), oldState, newState, String.format("%.2f", newConfidence));
             }
         }
+    }
+
+    /**
+     * Blends belief-based confidence with a price-penalty factor derived from unrealized P&amp;L.
+     * If the hypothesis has an open position that is losing, confidence is decayed proportionally.
+     * A -1% return causes a 5% confidence decay (multiplier=5). Winning positions are not boosted.
+     *
+     * @param h              the hypothesis under reevaluation
+     * @param beliefConf     raw confidence from the belief state
+     * @return adjusted confidence in [0.0, beliefConf]
+     */
+    public double applyPricePenalty(TradeHypothesis h, double beliefConf) {
+        List<Position> openPositions = positionRepository.findByStateIn(
+            List.of(PositionState.ENTERING, PositionState.ACTIVE));
+
+        Position position = openPositions.stream()
+            .filter(p -> h.getId().equals(p.getHypothesisId()))
+            .findFirst()
+            .orElse(null);
+
+        if (position == null) {
+            return beliefConf;
+        }
+
+        Double unrealizedPnl = position.getUnrealizedPnl();
+        Double capitalDeployed = position.getCapitalDeployed();
+
+        if (unrealizedPnl == null || capitalDeployed == null || capitalDeployed == 0.0) {
+            return beliefConf;
+        }
+
+        double returnPct = unrealizedPnl / capitalDeployed;
+
+        if (returnPct >= 0) {
+            // Winning trade — trust the belief, no boost
+            return beliefConf;
+        }
+
+        // Losing trade — apply penalty: -1% loss causes 5% confidence decay
+        double penalizedConf = beliefConf * (1.0 + returnPct * 5.0);
+        // Clamp to [0.0, beliefConf]
+        double adjustedConf = Math.max(0.0, Math.min(beliefConf, penalizedConf));
+
+        log.info("[HYP] {} price penalty applied: returnPct={}% beliefConf={} -> adjustedConf={}",
+            h.getSymbol(), String.format("%.2f", returnPct * 100), beliefConf, adjustedConf);
+
+        return adjustedConf;
     }
 
     private HypothesisState computeNewState(HypothesisState current, double confidence, double contradiction) {
