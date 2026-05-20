@@ -44,6 +44,7 @@ public class KiteTickerClient {
     private final RawTickRepository rawTickRepository;
     private final ObjectMapper objectMapper;
     private final InstrumentSymbolResolver symbolResolver;
+    private final TickerFeedGuard feedGuard;
 
     private volatile KiteTicker ticker;
 
@@ -145,6 +146,7 @@ public class KiteTickerClient {
     @Transactional
     protected void persist(ArrayList<Tick> ticks) {
         if (ticks == null || ticks.isEmpty()) return;
+        feedGuard.recordTicks();
         Instant now = Instant.now();
         for (Tick t : ticks) {
             try {

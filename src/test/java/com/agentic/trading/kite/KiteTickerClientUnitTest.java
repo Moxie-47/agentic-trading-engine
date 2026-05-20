@@ -39,7 +39,7 @@ class KiteTickerClientUnitTest {
         rawTickRepo = mock(RawTickRepository.class);
         mapper = new ObjectMapper();
         resolver = new KitePropertiesInstrumentSymbolResolver(props);
-        client = new KiteTickerClient(props, session, rawTickRepo, mapper, resolver);
+        client = new KiteTickerClient(props, session, rawTickRepo, mapper, resolver, new TickerFeedGuard());
     }
 
     @Test
