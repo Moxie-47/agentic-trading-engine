@@ -17,6 +17,7 @@ import com.agentic.trading.execution.sizing.RecursivePositionSizer;
 import com.agentic.trading.hypothesis.entity.TradeHypothesis;
 import com.agentic.trading.hypothesis.lifecycle.HypothesisState;
 import com.agentic.trading.hypothesis.repository.TradeHypothesisRepository;
+import com.agentic.trading.kite.TickerFeedGuard;
 import com.agentic.trading.service.MarketDataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +63,7 @@ public class PaperTradingEngine {
     private final CognitiveEventPublisher eventPublisher;
     private final DailyRiskStatsRepository riskStatsRepo;
     private final SimpMessagingTemplate broker;
+    private final TickerFeedGuard feedGuard;
 
     /** Self-injection for transactional self-invocation; required so
      *  enterIfFresh runs in its own REQUIRES_NEW transaction even when called
@@ -106,6 +108,10 @@ public class PaperTradingEngine {
     @Scheduled(fixedRate = 30_000, initialDelay = 60_000)
     @Transactional
     public void monitorPositions() {
+        if (feedGuard.isFeedLost()) {
+            log.warn("[PAPER] feed lost — skipping position monitor cycle to avoid stale-price exits");
+            return;
+        }
         for (Position position : positionRepository.findByStateIn(
             List.of(PositionState.ENTERING, PositionState.ACTIVE))) {
             Double price = marketDataService.getLastPrice(position.getSymbol());

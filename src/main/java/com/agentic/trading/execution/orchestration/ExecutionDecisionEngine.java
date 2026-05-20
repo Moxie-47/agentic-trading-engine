@@ -12,6 +12,7 @@ import com.agentic.trading.execution.safety.KillSwitchService;
 import com.agentic.trading.execution.safety.RecursiveRiskLimiter;
 import com.agentic.trading.hypothesis.entity.TradeHypothesis;
 import com.agentic.trading.hypothesis.lifecycle.HypothesisState;
+import com.agentic.trading.kite.TickerFeedGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,12 +25,13 @@ import java.util.Map;
 /**
  * Seven blocking checks for a hypothesis entry:
  *   1. Kill switch active
- *   2. Daily loss limit hit
- *   3. Max concurrent positions reached
- *   4. Hypothesis confidence below threshold
- *   5. Contradiction score too high
- *   6. Hypothesis state not REINFORCED/STABLE
- *   7. Sector over-concentrated (2 per sector cap)
+ *   2. Ticker feed lost (no live prices)
+ *   3. Daily loss limit hit
+ *   4. Max concurrent positions reached
+ *   5. Hypothesis confidence below threshold
+ *   6. Contradiction score too high
+ *   7. Hypothesis state not REINFORCED/STABLE
+ *   8. Sector over-concentrated (2 per sector cap)
  */
 @Service
 @RequiredArgsConstructor
@@ -42,6 +44,7 @@ public class ExecutionDecisionEngine {
     private final ExecutionDecisionRepository decisionRepository;
     private final TickerBeliefStateRepository tickerRepo;
     private final CognitiveEventPublisher eventPublisher;
+    private final TickerFeedGuard feedGuard;
 
     @Value("${trading.max-positions:5}")
     private int maxPositions;
@@ -55,6 +58,7 @@ public class ExecutionDecisionEngine {
     @Transactional
     public ExecutionDecision evaluate(TradeHypothesis h) {
         if (killSwitchService.isTripped()) return block(h, "Kill switch: " + killSwitchService.getTripReason());
+        if (feedGuard.isFeedLost()) return block(h, "Ticker feed lost — no live prices");
         if (riskLimiter.isDailyLossLimitHit()) return block(h, "Daily loss limit reached");
 
         long open = positionRepository.countByStateIn(
