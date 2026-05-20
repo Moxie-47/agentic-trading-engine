@@ -39,9 +39,14 @@ public class MarketRegimeAgent extends AbstractCognitiveAgent {
     @Scheduled(fixedRateString = "${trading.agents.evaluation-interval-ms:5000}",
                initialDelay = 15000)
     public void evaluate() {
+        if (!isWithinMarketHours()) return;
         try {
             List<Candle> niftyCandles = candleRepository.findRecentBySymbol("NIFTY50", "5m", 20);
             if (niftyCandles.size() < 5) return;
+            if (isCandleStale(niftyCandles.get(niftyCandles.size() - 1), 15)) {
+                log.warn("[{}] NIFTY50 candle is stale — skipping evaluation", agentId());
+                return;
+            }
 
             MarketBeliefState current = marketRepo.findSingleton();
             String regime = detectRegime(niftyCandles, current.getIndiaVixLevel());
@@ -63,6 +68,8 @@ public class MarketRegimeAgent extends AbstractCognitiveAgent {
             }
         } catch (Exception e) {
             log.warn("[{}] evaluate err: {}", agentId(), e.getMessage());
+        } finally {
+            cooldownManager.startCooldown(agentId());
         }
     }
 

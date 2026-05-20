@@ -51,9 +51,12 @@ management:
 
 trading:
   capital-per-trade: 1000
+  total-capital: 5000
+  execution:
+    min-confidence: 0.72
   max-positions: 5
   max-daily-loss: 500
-  max-sector-exposure-pct: 25.0
+  max-sector-exposure-pct: 40.0
   stop-loss-percent: 1.0
   target-percent: 1.5
   market-open: "09:15"

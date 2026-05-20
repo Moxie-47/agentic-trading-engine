@@ -13,13 +13,25 @@ public class DynamicStopEngine {
 
     public Position update(Position position, double currentPrice) {
         if (position.getEntryPrice() == null || position.getEntryPrice() == 0) return position;
-        double profitPct = ((currentPrice - position.getEntryPrice()) / position.getEntryPrice()) * 100;
         if ("LONG".equalsIgnoreCase(position.getDirection())) {
+            double profitPct = ((currentPrice - position.getEntryPrice()) / position.getEntryPrice()) * 100;
             if (profitPct >= 1.5) {
                 double trail = currentPrice * 0.995;
                 if (trail > position.getStopLoss()) position.setStopLoss(trail);
             } else if (profitPct >= 1.0) {
                 if (position.getEntryPrice() > position.getStopLoss()) {
+                    position.setStopLoss(position.getEntryPrice());
+                }
+            }
+        } else if ("SHORT".equalsIgnoreCase(position.getDirection())) {
+            // For SHORT, profit = price went DOWN. stopLoss is above entry.
+            // profitPct is positive when currentPrice < entryPrice.
+            double profitPct = ((position.getEntryPrice() - currentPrice) / position.getEntryPrice()) * 100;
+            if (profitPct >= 1.5) {
+                double trail = currentPrice * 1.005;
+                if (trail < position.getStopLoss()) position.setStopLoss(trail);
+            } else if (profitPct >= 1.0) {
+                if (position.getEntryPrice() < position.getStopLoss()) {
                     position.setStopLoss(position.getEntryPrice());
                 }
             }

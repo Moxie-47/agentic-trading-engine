@@ -65,7 +65,7 @@ public abstract class AbstractCognitiveAgent implements CognitiveAgent {
                 .beliefType(beliefType)
                 .beliefKey(beliefKey)
                 .fieldMutated(field)
-                .newConfidence(delta)
+                .newConfidence(delta) // stores mutation delta, not post-mutation value (field name is misleading)
                 .reasoning(reasoning)
                 .build();
             mutationRepository.save(row);
@@ -92,6 +92,17 @@ public abstract class AbstractCognitiveAgent implements CognitiveAgent {
     @Override public AgentHealth health() { return currentHealth.get(); }
 
     protected void setHealth(AgentHealth h) { currentHealth.set(h); }
+
+    protected boolean isWithinMarketHours() {
+        java.time.LocalTime now = java.time.LocalTime.now(java.time.ZoneId.of("Asia/Kolkata"));
+        return !now.isBefore(java.time.LocalTime.of(9, 15))
+            && !now.isAfter(java.time.LocalTime.of(15, 30));
+    }
+
+    protected boolean isCandleStale(com.agentic.trading.entity.Candle candle, int maxAgeMinutes) {
+        if (candle == null || candle.getTs() == null) return true;
+        return java.time.Instant.now().isAfter(candle.getTs().plusSeconds(maxAgeMinutes * 60L));
+    }
 
     @Override
     public void onEvent(com.agentic.trading.eventsourcing.entity.CognitiveEvent event) {

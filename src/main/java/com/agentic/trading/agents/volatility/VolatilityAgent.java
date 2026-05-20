@@ -37,9 +37,11 @@ public class VolatilityAgent extends AbstractCognitiveAgent {
     @Override
     @Scheduled(fixedRate = 15_000, initialDelay = 22_000)
     public void evaluate() {
+        if (!isWithinMarketHours()) return;
         try {
             for (TickerBeliefState t : tickerRepo.findActiveWithinHours(6)) {
                 List<Candle> candles = candleRepository.findRecentBySymbol(t.getSymbol(), "5m", 6);
+                if (candles.isEmpty() || isCandleStale(candles.get(candles.size() - 1), 15)) continue;
                 if (candles.size() < 3) continue;
                 double avgRange = candles.stream()
                     .filter(c -> c.getClose() != null && c.getClose() != 0)
@@ -52,6 +54,8 @@ public class VolatilityAgent extends AbstractCognitiveAgent {
             }
         } catch (Exception e) {
             log.warn("[{}] evaluate err: {}", agentId(), e.getMessage());
+        } finally {
+            cooldownManager.startCooldown(agentId());
         }
     }
 }

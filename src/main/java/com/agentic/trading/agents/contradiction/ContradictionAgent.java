@@ -43,6 +43,7 @@ public class ContradictionAgent extends AbstractCognitiveAgent {
     @Override
     @Scheduled(fixedRate = 30_000, initialDelay = 25_000)
     public void evaluate() {
+        if (!isWithinMarketHours()) return;
         try {
             for (TickerBeliefState t : tickerRepo.findByBullishConfidenceGreaterThan(CONTRADICTION_THRESHOLD)) {
                 List<Candle> candles = candleRepository.findRecentBySymbol(t.getSymbol(), "5m", 10);
@@ -66,6 +67,8 @@ public class ContradictionAgent extends AbstractCognitiveAgent {
             }
         } catch (Exception e) {
             log.warn("[{}] evaluate err: {}", agentId(), e.getMessage());
+        } finally {
+            cooldownManager.startCooldown(agentId());
         }
     }
 

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -42,9 +43,15 @@ public class KillSwitchService {
     @Scheduled(fixedRate = 30_000)
     public void monitor() {
         if (tripped.get()) return;
+        double unrealizedTotal = positionRepository.findByStateIn(
+                List.of(PositionState.ENTERING, PositionState.ACTIVE)).stream()
+            .mapToDouble(p -> p.getUnrealizedPnl() != null ? p.getUnrealizedPnl() : 0.0)
+            .sum();
         riskStatsRepo.findByTradingDate(LocalDate.now()).ifPresent(stats -> {
-            if (stats.getRealizedPnl() != null && stats.getRealizedPnl() < -maxDailyLoss) {
-                trip("Daily loss limit exceeded: " + stats.getRealizedPnl());
+            double realized = stats.getRealizedPnl() != null ? stats.getRealizedPnl() : 0.0;
+            double totalLoss = realized + unrealizedTotal;
+            if (totalLoss < -maxDailyLoss) {
+                trip("Daily loss limit exceeded (realized + unrealized): " + String.format("%.2f", totalLoss));
             }
         });
         long stoppedOut = positionRepository.countByStateAndClosedAtAfter(

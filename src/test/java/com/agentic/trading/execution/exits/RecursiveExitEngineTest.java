@@ -118,9 +118,54 @@ class RecursiveExitEngineTest {
         // *type* of decision: either hold OR time-based exit. Either way, none of
         // the higher-priority blocks fired.
         if (d.isShouldExit()) {
-            assertThat(d.getReason()).containsAnyOf("Time-based", "Trailing stop");
+            assertThat(d.getReason()).containsAnyOf("Time-based", "HIGH_VOLATILITY");
         } else {
             assertThat(d.getReason()).isNull();
         }
+    }
+
+    private Position shortAt(double entry, double stop, double target) {
+        return Position.builder().symbol("ABC").direction("SHORT").quantity(10)
+            .entryPrice(entry).stopLoss(stop).target(target)
+            .hypothesisId(UUID.randomUUID()).build();
+    }
+
+    @Test
+    void evaluate_hardStop_firesForShort_whenPriceRisesAboveStop() {
+        Position p = shortAt(100, 105, 95);
+        ExitDecision d = engine.evaluate(p, 105.01);
+        assertThat(d.isShouldExit()).isTrue();
+        assertThat(d.getReason()).contains("Hard stop loss (SHORT)");
+    }
+
+    @Test
+    void evaluate_target_firesForShort_whenPriceDropsBelowTarget() {
+        Position p = shortAt(100, 105, 95);
+        ExitDecision d = engine.evaluate(p, 94.99);
+        assertThat(d.isShouldExit()).isTrue();
+        assertThat(d.getReason()).contains("Target reached (SHORT)");
+    }
+
+    @Test
+    void evaluate_bearishCollapse_firesForShort() {
+        Position p = shortAt(100, 105, 95);
+        TickerBeliefState t = new TickerBeliefState();
+        t.setContradictionScore(0.0);
+        t.setBearishConfidence(0.30);
+        Mockito.when(tickerRepo.findBySymbol("ABC")).thenReturn(Optional.of(t));
+        ExitDecision d = engine.evaluate(p, 100.0);
+        assertThat(d.isShouldExit()).isTrue();
+        assertThat(d.getReason()).contains("Bearish collapsed");
+    }
+
+    @Test
+    void evaluate_highVolatilityRegime_firesExit() {
+        Position p = longAt(100, 95, 105);
+        MarketBeliefState hv = new MarketBeliefState();
+        hv.setActiveRegime("HIGH_VOLATILITY");
+        Mockito.when(marketRepo.findSingleton()).thenReturn(hv);
+        ExitDecision d = engine.evaluate(p, 100.0);
+        assertThat(d.isShouldExit()).isTrue();
+        assertThat(d.getReason()).contains("HIGH_VOLATILITY");
     }
 }

@@ -39,6 +39,9 @@ public class RecursiveRiskLimiter {
     @Value("${trading.max-positions:5}")
     private int maxPositions = 5;
 
+    @Value("${trading.total-capital:5000}")
+    private double totalCapital = 5000.0;
+
     @Value("${trading.sector-cooldown-minutes:30}")
     private long sectorCooldownMinutes = 30L;
 
@@ -72,7 +75,7 @@ public class RecursiveRiskLimiter {
             .mapToDouble(p -> p.getCapitalDeployed() != null ? p.getCapitalDeployed() : 0)
             .sum();
 
-        double totalCapacity = Math.max(totalDeployed, maxPositions * capitalPerTrade);
+        double totalCapacity = Math.max(totalDeployed, totalCapital);
         if (totalCapacity <= 0) return false;
         double sectorPct = (sectorDeployed / totalCapacity) * 100.0;
         return sectorPct >= maxSectorExposurePct;

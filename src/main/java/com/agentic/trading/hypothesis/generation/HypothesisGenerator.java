@@ -62,7 +62,9 @@ public class HypothesisGenerator {
             return;
         }
         MarketBeliefState market = marketRepo.findSingleton();
-        if ("PANIC".equals(market.getActiveRegime()) || "HIGH_VOLATILITY".equals(market.getActiveRegime())) {
+        if ("PANIC".equals(market.getActiveRegime())
+                || "HIGH_VOLATILITY".equals(market.getActiveRegime())
+                || "SIDEWAYS".equals(market.getActiveRegime())) {
             log.info("[HYP] skip generation regime={}", market.getActiveRegime());
             return;
         }
@@ -133,10 +135,11 @@ public class HypothesisGenerator {
             .contradictionScore(t.getContradictionScore())
             .state(HypothesisState.CREATED)
             .supportingBeliefs(String.format(
-                "[{\"source\":\"%s\",\"belief\":\"ticker_bullish\",\"weight\":%.2f}," +
+                "[{\"source\":\"%s\",\"belief\":\"%s\",\"weight\":%.2f}," +
                 "{\"source\":\"%s\",\"belief\":\"sector_momentum\",\"weight\":%.2f}]",
                 t.getLastMutationReason() == null ? "?" : escape(t.getLastMutationReason()),
-                t.getBullishConfidence(),
+                isLong ? "ticker_bullish" : "ticker_bearish",
+                confidence,
                 sector.getSectorName(),
                 sector.getMomentumConfidence()))
             .invalidatingSignals("[]")
@@ -151,19 +154,20 @@ public class HypothesisGenerator {
         eventPublisher.publish(CognitiveEventType.HYPOTHESIS_CREATED,
             t.getSymbol(), "HYPOTHESIS",
             Map.of("symbol", t.getSymbol(),
-                   "direction", "LONG",
-                   "confidence", t.getBullishConfidence(),
+                   "direction", direction,
+                   "confidence", confidence,
                    "hypothesisId", h.getId().toString(),
                    "reasoning", reasoning),
             "HypothesisGenerator", null);
         try {
             broker.convertAndSend(WebSocketTopics.HYPOTHESES, Map.of(
                 "state", "CREATED", "symbol", t.getSymbol(), "id", h.getId().toString(),
-                "confidence", t.getBullishConfidence()));
+                "direction", direction,
+                "confidence", confidence));
         } catch (Exception e) { /* ignore */ }
 
-        log.info("[HYP] CREATED {} confidence={}", t.getSymbol(),
-            String.format("%.2f", t.getBullishConfidence()));
+        log.info("[HYP] CREATED {} {} confidence={}", direction, t.getSymbol(),
+            String.format("%.2f", confidence));
     }
 
     private String escape(String s) { return s.replace("\"", "\\\""); }

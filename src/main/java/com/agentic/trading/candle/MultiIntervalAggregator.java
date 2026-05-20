@@ -33,7 +33,7 @@ public class MultiIntervalAggregator {
         try {
             rollUp(5);
             long minute = Instant.now().truncatedTo(ChronoUnit.MINUTES).getEpochSecond() / 60;
-            if (minute % 5 == 0) rollUp(15);
+            if ((minute - 1) % 15 == 14) rollUp(15);
         } catch (Exception e) {
             log.warn("[MIA] roll-up failed: {}", e.getMessage());
         }

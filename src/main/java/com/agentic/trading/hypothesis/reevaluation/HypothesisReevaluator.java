@@ -52,7 +52,11 @@ public class HypothesisReevaluator {
                 lifecycle.invalidate(h, "Market regime PANIC");
                 continue;
             }
-            double newConfidence = applyPricePenalty(h, belief.getBullishConfidence());
+            Double beliefConf = "SHORT".equalsIgnoreCase(h.getDirection())
+                ? belief.getBearishConfidence()
+                : belief.getBullishConfidence();
+            if (beliefConf == null) beliefConf = 0.5;
+            double newConfidence = applyPricePenalty(h, beliefConf);
             double contra = belief.getContradictionScore() == null ? 0 : belief.getContradictionScore();
             HypothesisState newState = computeNewState(h.getState(), newConfidence, contra);
             if (!equalDouble(newConfidence, h.getConfidence()) || newState != h.getState()) {
@@ -95,7 +99,7 @@ public class HypothesisReevaluator {
      * A -1% return causes a 5% confidence decay (multiplier=5). Winning positions are not boosted.
      *
      * @param h              the hypothesis under reevaluation
-     * @param beliefConf     raw confidence from the belief state
+     * @param beliefConf     direction-aware confidence (bullish for LONG, bearish for SHORT)
      * @return adjusted confidence in [0.0, beliefConf]
      */
     public double applyPricePenalty(TradeHypothesis h, double beliefConf) {
@@ -140,7 +144,7 @@ public class HypothesisReevaluator {
         if (confidence < 0.45 || contradiction > 0.5)  return HypothesisState.INVALIDATED;
         if (confidence < 0.60 || contradiction > 0.35) return HypothesisState.WEAKENING;
         if (confidence > 0.78 && contradiction < 0.20) return HypothesisState.REINFORCED;
-        if (confidence >= 0.65 && confidence <= 0.85)  return HypothesisState.STABLE;
+        if (confidence >= 0.60)                        return HypothesisState.STABLE;
         return current;
     }
 

@@ -50,10 +50,9 @@ public class ExecutionDecisionEngine {
     @Value("${trading.max-positions:5}")
     private int maxPositions;
 
-    @Value("${trading.belief.min-confidence:0.05}")
-    private double minBeliefConfidence;
+    @Value("${trading.execution.min-confidence:0.72}")
+    private double minExecutionConfidence = 0.72;
 
-    private static final double MIN_EXECUTION_CONFIDENCE = 0.72;
     private static final double MAX_CONTRADICTION = 0.30;
 
     @Transactional
@@ -66,8 +65,8 @@ public class ExecutionDecisionEngine {
             List.of(PositionState.ENTERING, PositionState.ACTIVE));
         if (open >= maxPositions) return block(h, "Max positions (" + maxPositions + ") reached");
 
-        if (h.getConfidence() == null || h.getConfidence() < MIN_EXECUTION_CONFIDENCE) {
-            return block(h, "Confidence " + h.getConfidence() + " < " + MIN_EXECUTION_CONFIDENCE);
+        if (h.getConfidence() == null || h.getConfidence() < minExecutionConfidence) {
+            return block(h, "Confidence " + h.getConfidence() + " < " + minExecutionConfidence);
         }
         if (h.getContradictionScore() != null && h.getContradictionScore() > MAX_CONTRADICTION) {
             return block(h, "Contradiction " + h.getContradictionScore() + " > " + MAX_CONTRADICTION);

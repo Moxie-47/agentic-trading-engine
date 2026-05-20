@@ -69,12 +69,31 @@ class DynamicStopEngineTest {
     }
 
     @Test
-    void update_doesNothingForShort_positions() {
-        // SHORT branch is not implemented; method should leave SL untouched
+    void update_short_movesStopToBreakeven_at1pctProfit() {
         Position p = Position.builder()
             .symbol("X").direction("SHORT").quantity(10)
-            .entryPrice(100.0).stopLoss(105.0).target(95.0).build();
-        engine.update(p, 95.0);
-        assertThat(p.getStopLoss()).isEqualTo(105.0);
+            .entryPrice(100.0).stopLoss(105.0).target(90.0).build();
+        engine.update(p, 99.0); // price down 1% = +1% SHORT profit
+        assertThat(p.getStopLoss()).isEqualTo(100.0); // moved to breakeven
+    }
+
+    @Test
+    void update_short_trailsAt_1_5pctProfit() {
+        Position p = Position.builder()
+            .symbol("X").direction("SHORT").quantity(10)
+            .entryPrice(100.0).stopLoss(105.0).target(90.0).build();
+        engine.update(p, 98.0); // -2% = +2% SHORT profit
+        // trail = 98 * 1.005 = 98.49, which is < 105 -> stop moves down
+        assertThat(p.getStopLoss()).isCloseTo(98.49, org.assertj.core.data.Offset.offset(0.0001));
+    }
+
+    @Test
+    void update_short_doesNotMoveStopAboveCurrent() {
+        Position p = Position.builder()
+            .symbol("X").direction("SHORT").quantity(10)
+            .entryPrice(100.0).stopLoss(98.0).target(90.0).build();
+        engine.update(p, 98.0); // trail = 98.49, but existing stop 98.0 < 98.49
+        // 98.49 > 98.0 so it would worsen stop, skip
+        assertThat(p.getStopLoss()).isEqualTo(98.0);
     }
 }

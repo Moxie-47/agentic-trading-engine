@@ -34,6 +34,7 @@ public class SectorStrengthAgent extends AbstractCognitiveAgent {
     @Override
     @Scheduled(fixedRate = 10_000, initialDelay = 20_000)
     public void evaluate() {
+        if (!isWithinMarketHours()) return;
         try {
             for (SectorBeliefState s : sectorRepo.findAll()) {
                 if (s.getMomentumConfidence() > 0.55) {
@@ -46,6 +47,8 @@ public class SectorStrengthAgent extends AbstractCognitiveAgent {
             }
         } catch (Exception e) {
             log.warn("[{}] evaluate err: {}", agentId(), e.getMessage());
+        } finally {
+            cooldownManager.startCooldown(agentId());
         }
     }
 }

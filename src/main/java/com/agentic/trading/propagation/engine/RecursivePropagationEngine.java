@@ -24,8 +24,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Recursive belief propagation.
  *
- * When a belief mutates, downstream edges propagate a dampened delta:
- *     effective_delta = delta * edge.weight * dampening_factor^depth
+ * When a belief mutates, downstream edges propagate a dampened delta.
+ * The propagation engine applies: delta * edge.weight * dampening^depth
+ * BeliefMutationService then applies: * reliabilityScore * dampening
+ * Net effective delta: delta * edge.weight * reliabilityScore * dampening^(depth+1)
  *
  * - Stops at maxDepth (default 6).
  * - Skips deltas below 0.005 (insignificant).
@@ -94,7 +96,7 @@ public class RecursivePropagationEngine {
         if (depth >= maxDepth) return;
         for (DependencyEdge edge : dependencyGraph.getDownstreamEdges(sourceType, sourceKey)) {
             double propagated = delta * edge.getPropagationWeight()
-                * Math.pow(dampeningService.dampeningFactor(), depth + 1);
+                * Math.pow(dampeningService.dampeningFactor(), depth);
             if (Math.abs(propagated) < 0.005) continue;
 
             String visitKey = edge.getTargetType() + ":" + edge.getTargetKey();

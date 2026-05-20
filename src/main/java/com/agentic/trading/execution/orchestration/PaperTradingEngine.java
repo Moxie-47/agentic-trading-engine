@@ -115,7 +115,6 @@ public class PaperTradingEngine {
     }
 
     @Scheduled(fixedRate = 30_000, initialDelay = 60_000)
-    @Transactional
     public void monitorPositions() {
         if (feedGuard.isFeedLost()) {
             log.warn("[PAPER] feed lost — skipping position monitor cycle to avoid stale-price exits");
@@ -123,20 +122,33 @@ public class PaperTradingEngine {
         }
         for (Position position : positionRepository.findByStateIn(
             List.of(PositionState.ENTERING, PositionState.ACTIVE))) {
-            Double price = marketDataService.getLastPrice(position.getSymbol());
-            if (price == null) continue;
-            position.setCurrentPrice(price);
-            double pnl = computeUnrealized(position, price);
-            position.setUnrealizedPnl(pnl);
-            position.setState(PositionState.ACTIVE);
-            dynamicStop.update(position, price);
-
-            ExitDecision exit = exitEngine.evaluate(position, price);
-            if (exit.isShouldExit()) {
-                closePosition(position, price, exit.getReason());
-            } else {
-                positionRepository.save(position);
+            try {
+                self.monitorSinglePosition(position.getId());
+            } catch (Exception e) {
+                log.warn("[PAPER] error monitoring position {} {}: {}",
+                    position.getSymbol(), position.getId(), e.getMessage());
             }
+        }
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void monitorSinglePosition(UUID positionId) {
+        Position position = positionRepository.findById(positionId).orElse(null);
+        if (position == null) return;
+        if (position.getState() != PositionState.ENTERING && position.getState() != PositionState.ACTIVE) return;
+        Double price = marketDataService.getLastPrice(position.getSymbol());
+        if (price == null) return;
+        position.setCurrentPrice(price);
+        double pnl = computeUnrealized(position, price);
+        position.setUnrealizedPnl(pnl);
+        position.setState(PositionState.ACTIVE);
+        dynamicStop.update(position, price);
+
+        ExitDecision exit = exitEngine.evaluate(position, price);
+        if (exit.isShouldExit()) {
+            closePosition(position, price, exit.getReason());
+        } else {
+            positionRepository.save(position);
         }
     }
 
@@ -159,8 +171,8 @@ public class PaperTradingEngine {
             .quantity(quantity)
             .entryPrice(entryPrice)
             .currentPrice(entryPrice)
-            .stopLoss(h.getStopLossHint() != null && h.getStopLossHint() > 0 ? h.getStopLossHint() : entryPrice * 0.99)
-            .target(h.getTargetHint() != null && h.getTargetHint() > 0 ? h.getTargetHint() : entryPrice * 1.02)
+            .stopLoss(computeStopLoss(h, entryPrice))
+            .target(computeTarget(h, entryPrice))
             .state(PositionState.ACTIVE)
             .hypothesisId(h.getId())
             .capitalDeployed(quantity * entryPrice)
@@ -183,6 +195,25 @@ public class PaperTradingEngine {
         wsPush(position, "OPENED");
         log.info("[PAPER] ENTERED {} x {} @ {} cap={}",
             h.getSymbol(), quantity, entryPrice, position.getCapitalDeployed());
+    }
+
+    private double computeStopLoss(TradeHypothesis h, double entryPrice) {
+        boolean isLong = "LONG".equalsIgnoreCase(h.getDirection());
+        double hint = h.getStopLossHint() != null ? h.getStopLossHint() : 0;
+        // Use hint only if it is within 3% of actual entry (not stale)
+        if (hint > 0 && Math.abs(hint - entryPrice) / entryPrice < 0.03) {
+            return hint;
+        }
+        return isLong ? entryPrice * 0.99 : entryPrice * 1.01;
+    }
+
+    private double computeTarget(TradeHypothesis h, double entryPrice) {
+        boolean isLong = "LONG".equalsIgnoreCase(h.getDirection());
+        double hint = h.getTargetHint() != null ? h.getTargetHint() : 0;
+        if (hint > 0 && Math.abs(hint - entryPrice) / entryPrice < 0.05) {
+            return hint;
+        }
+        return isLong ? entryPrice * 1.02 : entryPrice * 0.98;
     }
 
     private void closePosition(Position p, double exitPrice, String reason) {
@@ -226,15 +257,13 @@ public class PaperTradingEngine {
 
     private void bumpRisk(int opened, int closed, double pnlDelta) {
         LocalDate today = LocalDate.now();
-        DailyRiskStats stats = riskStatsRepo.findByTradingDate(today).orElseGet(() ->
+        // Ensure the row exists before atomic update
+        riskStatsRepo.findByTradingDate(today).orElseGet(() -> riskStatsRepo.save(
             DailyRiskStats.builder().tradingDate(today)
                 .realizedPnl(0.0).unrealizedPnl(0.0).maxDrawdown(0.0)
                 .positionsOpened(0).positionsClosed(0).killSwitchHit(false)
-                .build());
-        stats.setPositionsOpened((stats.getPositionsOpened() == null ? 0 : stats.getPositionsOpened()) + opened);
-        stats.setPositionsClosed((stats.getPositionsClosed() == null ? 0 : stats.getPositionsClosed()) + closed);
-        stats.setRealizedPnl((stats.getRealizedPnl() == null ? 0 : stats.getRealizedPnl()) + pnlDelta);
-        riskStatsRepo.save(stats);
+                .build()));
+        riskStatsRepo.atomicBump(today, pnlDelta, opened, closed);
     }
 
     private void wsPush(Position p, String stateLabel) {

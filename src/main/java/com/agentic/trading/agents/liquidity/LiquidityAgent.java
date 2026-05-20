@@ -37,9 +37,11 @@ public class LiquidityAgent extends AbstractCognitiveAgent {
     @Override
     @Scheduled(fixedRate = 20_000, initialDelay = 27_000)
     public void evaluate() {
+        if (!isWithinMarketHours()) return;
         try {
             for (TickerBeliefState t : tickerRepo.findActiveWithinHours(6)) {
                 List<Candle> candles = candleRepository.findRecentBySymbol(t.getSymbol(), "5m", 6);
+                if (candles.isEmpty() || isCandleStale(candles.get(candles.size() - 1), 15)) continue;
                 if (candles.size() < 6) continue;
                 double avg = candles.stream().mapToLong(Candle::getVolume).average().orElse(0);
                 long latest = candles.get(candles.size() - 1).getVolume();
@@ -50,6 +52,8 @@ public class LiquidityAgent extends AbstractCognitiveAgent {
             }
         } catch (Exception e) {
             log.warn("[{}] evaluate err: {}", agentId(), e.getMessage());
+        } finally {
+            cooldownManager.startCooldown(agentId());
         }
     }
 }

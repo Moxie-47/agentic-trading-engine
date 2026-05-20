@@ -22,8 +22,10 @@ import java.time.ZoneId;
  *   4. Contradiction spike (>0.5)
  *   5. Bullish confidence collapsed (<0.40 for LONG)
  *   6. Market regime PANIC
- *   7. Time-based: after 15:20 IST
- *   8. Trailing stop after +1% profit (0.5% trail)
+ *   7. Time-based: after 15:15 IST
+ *   8. HIGH_VOLATILITY regime — exits existing positions
+ * All price-based checks (1, 2, 5) apply symmetrically to both LONG and SHORT.
+ * Trailing stop is managed by DynamicStopEngine via stopLoss ratchet (check 1 fires).
  */
 @Service
 @RequiredArgsConstructor
@@ -39,8 +41,14 @@ public class RecursiveExitEngine {
         if (isLong && currentPrice <= position.getStopLoss()) {
             return ExitDecision.exit("Hard stop loss: " + currentPrice + " <= " + position.getStopLoss());
         }
+        if (!isLong && currentPrice >= position.getStopLoss()) {
+            return ExitDecision.exit("Hard stop loss (SHORT): " + currentPrice + " >= " + position.getStopLoss());
+        }
         if (isLong && currentPrice >= position.getTarget()) {
             return ExitDecision.exit("Target reached: " + currentPrice + " >= " + position.getTarget());
+        }
+        if (!isLong && currentPrice <= position.getTarget()) {
+            return ExitDecision.exit("Target reached (SHORT): " + currentPrice + " <= " + position.getTarget());
         }
         if (position.getHypothesisId() != null) {
             TradeHypothesis h = hypothesisRepo.findById(position.getHypothesisId()).orElse(null);
@@ -57,23 +65,23 @@ public class RecursiveExitEngine {
             && belief.getBullishConfidence() < 0.40) {
             return ExitDecision.exit("Bullish collapsed to " + belief.getBullishConfidence());
         }
+        if (belief != null && !isLong && belief.getBearishConfidence() != null
+            && belief.getBearishConfidence() < 0.40) {
+            return ExitDecision.exit("Bearish collapsed to " + belief.getBearishConfidence());
+        }
         MarketBeliefState market = marketRepo.findSingleton();
         if ("PANIC".equals(market.getActiveRegime())) {
             return ExitDecision.exit("Market regime PANIC");
+        }
+        if ("HIGH_VOLATILITY".equals(market.getActiveRegime())) {
+            return ExitDecision.exit("Market regime HIGH_VOLATILITY — closing existing positions");
         }
         LocalTime now = LocalTime.now(ZoneId.of("Asia/Kolkata"));
         if (now.isAfter(LocalTime.of(15, 15))) {
             return ExitDecision.exit("Time-based exit (market closing)");
         }
-        if (position.getEntryPrice() != null && position.getEntryPrice() > 0) {
-            double profitPct = ((currentPrice - position.getEntryPrice()) / position.getEntryPrice()) * 100;
-            if (isLong && profitPct > 1.0) {
-                double trailingStop = currentPrice * 0.995;
-                if (currentPrice <= trailingStop) {
-                    return ExitDecision.exit("Trailing stop at " + trailingStop);
-                }
-            }
-        }
+        // Trailing stop is handled by DynamicStopEngine, which ratchets position.stopLoss.
+        // Checks #1 and #2 above fire when price crosses the ratcheted stop.
         return ExitDecision.hold();
     }
 }
