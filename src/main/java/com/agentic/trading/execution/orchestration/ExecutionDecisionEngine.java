@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Seven blocking checks for a hypothesis entry:
+ * Eight blocking checks for a hypothesis entry:
  *   1. Kill switch active
  *   2. Daily loss limit hit
  *   3. Max concurrent positions reached
@@ -30,6 +30,7 @@ import java.util.Map;
  *   5. Contradiction score too high
  *   6. Hypothesis state not REINFORCED/STABLE
  *   7. Sector over-concentrated (2 per sector cap)
+ *   8. Sector on stop-out cooldown (default 30 min after a stop-loss close)
  */
 @Service
 @RequiredArgsConstructor
@@ -73,6 +74,9 @@ public class ExecutionDecisionEngine {
         TickerBeliefState t = tickerRepo.findBySymbol(h.getSymbol()).orElse(null);
         if (t != null && riskLimiter.sectorOverConcentrated(t.getSectorName())) {
             return block(h, "Sector " + t.getSectorName() + " over-concentrated (2 cap)");
+        }
+        if (t != null && riskLimiter.isSectorOnCooldown(t.getSectorName())) {
+            return block(h, "Sector " + t.getSectorName() + " on stop-out cooldown");
         }
         return allow(h);
     }

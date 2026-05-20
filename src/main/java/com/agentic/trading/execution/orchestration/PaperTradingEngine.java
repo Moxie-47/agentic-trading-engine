@@ -1,5 +1,7 @@
 package com.agentic.trading.execution.orchestration;
 
+import com.agentic.trading.beliefs.entity.TickerBeliefState;
+import com.agentic.trading.beliefs.repository.TickerBeliefStateRepository;
 import com.agentic.trading.constant.WebSocketTopics;
 import com.agentic.trading.eventsourcing.entity.CognitiveEventType;
 import com.agentic.trading.eventsourcing.publisher.CognitiveEventPublisher;
@@ -12,6 +14,7 @@ import com.agentic.trading.execution.exits.RecursiveExitEngine;
 import com.agentic.trading.execution.lifecycle.PositionState;
 import com.agentic.trading.execution.repository.DailyRiskStatsRepository;
 import com.agentic.trading.execution.repository.PositionRepository;
+import com.agentic.trading.execution.safety.RecursiveRiskLimiter;
 import com.agentic.trading.execution.sizing.ConfidenceWeightedAllocator;
 import com.agentic.trading.execution.sizing.RecursivePositionSizer;
 import com.agentic.trading.hypothesis.entity.TradeHypothesis;
@@ -62,6 +65,8 @@ public class PaperTradingEngine {
     private final CognitiveEventPublisher eventPublisher;
     private final DailyRiskStatsRepository riskStatsRepo;
     private final SimpMessagingTemplate broker;
+    private final RecursiveRiskLimiter riskLimiter;
+    private final TickerBeliefStateRepository tickerBeliefRepo;
 
     /** Self-injection for transactional self-invocation; required so
      *  enterIfFresh runs in its own REQUIRES_NEW transaction even when called
@@ -180,6 +185,12 @@ public class PaperTradingEngine {
         p.setExitReason(reason);
         p.setState(reason != null && reason.startsWith("Hard stop") ? PositionState.STOPPED_OUT : PositionState.CLOSED);
         p.setClosedAt(Instant.now());
+        if (reason != null && reason.startsWith("Hard stop")) {
+            TickerBeliefState belief = tickerBeliefRepo.findBySymbol(p.getSymbol()).orElse(null);
+            if (belief != null && belief.getSectorName() != null) {
+                riskLimiter.recordSectorStopOut(belief.getSectorName());
+            }
+        }
         positionRepository.save(p);
         bumpRisk(0, 1, pnl);
 
