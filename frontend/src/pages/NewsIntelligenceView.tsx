@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '../hooks/usePolling';
 import { useNewsStore } from '../stores/newsStore';
 import { fetchRecentNews, searchNews, fetchNewsByTicker } from '../api/news';
 import NewsFeed from '../components/news/NewsFeed';
@@ -8,12 +9,7 @@ export default function NewsIntelligenceView() {
   const [query, setQuery] = useState('');
   const [ticker, setTicker] = useState('');
 
-  useEffect(() => {
-    const load = () => fetchRecentNews(100).then(setArticles).catch(() => {});
-    load();
-    const id = setInterval(load, 30_000);
-    return () => clearInterval(id);
-  }, [setArticles]);
+  usePolling(() => fetchRecentNews(100).then(setArticles).catch(() => {}), 10_000);
 
   return (
     <div className="p-6 space-y-4">

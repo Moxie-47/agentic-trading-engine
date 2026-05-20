@@ -26,9 +26,12 @@ spring:
       port: ${REDIS_PORT:6380}
       timeout: 5s
   task:
+    scheduling:
+      pool:
+        size: 16
     execution:
       pool:
-        core-size: 10
+        core-size: 16
         max-size: 50
   threads:
     virtual:
@@ -50,8 +53,9 @@ trading:
   capital-per-trade: 1000
   max-positions: 5
   max-daily-loss: 500
+  max-sector-exposure-pct: 25.0
   stop-loss-percent: 1.0
-  target-percent: 2.0
+  target-percent: 1.5
   market-open: "09:15"
   market-close: "15:25"
   paper-trading: true
@@ -66,12 +70,16 @@ trading:
     max-confidence: 0.99
     propagation-depth: 6
     dampening-factor: 0.75
+    circuit-breaker:
+      max-mutations: 3
+      window-seconds: 60
+      cooldown-seconds: 300
   news:
     fetch-interval-seconds: 120
     max-article-age-hours: 6
   searxng:
     base-url: ${SEARXNG_BASE_URL:http://localhost:8888}
-    results-per-query: 10
+    results-per-query: 20
   agents:
     evaluation-interval-ms: 5000
     cooldown-ms: 30000

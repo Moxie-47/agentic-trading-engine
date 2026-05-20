@@ -1,15 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '../hooks/usePolling';
 import type { CognitiveEvent } from '../types/events';
 import { fetchContradictions } from '../api/cognition';
 
 export default function ContradictionMonitor() {
   const [contradictions, setContradictions] = useState<CognitiveEvent[]>([]);
 
-  useEffect(() => {
-    fetchContradictions(100).then(setContradictions).catch(() => {});
-    const id = setInterval(() => fetchContradictions(100).then(setContradictions).catch(() => {}), 30000);
-    return () => clearInterval(id);
-  }, []);
+  usePolling(() => fetchContradictions(100).then(setContradictions).catch(() => {}), 5000);
 
   return (
     <div className="p-6 space-y-4">

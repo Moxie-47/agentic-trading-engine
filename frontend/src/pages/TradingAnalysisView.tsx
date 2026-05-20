@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '../hooks/usePolling';
 import {
   fetchOpenPositions, fetchClosedToday, fetchRiskStats,
   fetchKillSwitch, fetchHypotheses, tripKillSwitch, resetKillSwitch,
@@ -38,11 +39,7 @@ export default function TradingAnalysisView() {
     ]).catch(e => setErr(e.message));
   };
 
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 5000);
-    return () => clearInterval(id);
-  }, []);
+  usePolling(load, 1000);
 
   const totalUnrealized = open.reduce((s, p) => s + (p.unrealizedPnl ?? 0), 0);
   const totalRealized = risk?.realizedPnl ?? 0;

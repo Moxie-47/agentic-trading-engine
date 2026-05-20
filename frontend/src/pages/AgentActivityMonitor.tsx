@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '../hooks/usePolling';
 
 interface AgentRow {
   agentId: string;
@@ -31,22 +32,17 @@ export default function AgentActivityMonitor() {
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [mutations, setMutations] = useState<Record<string, MutationRow[]>>({});
 
-  useEffect(() => {
-    const load = () => {
-      fetch('/api/agents').then(r => r.json()).then((rows: AgentRow[]) => {
-        setAgents(rows);
-        rows.forEach(a => {
-          fetch(`/api/agents/${a.agentId}/mutations?limit=5`)
-            .then(r => r.json())
-            .then((mut: MutationRow[]) => setMutations(prev => ({ ...prev, [a.agentId]: mut })))
-            .catch(() => {});
-        });
-      }).catch(() => {});
-    };
-    load();
-    const id = setInterval(load, 10000);
-    return () => clearInterval(id);
-  }, []);
+  usePolling(() => {
+    fetch('/api/agents').then(r => r.json()).then((rows: AgentRow[]) => {
+      setAgents(rows);
+      rows.forEach(a => {
+        fetch(`/api/agents/${a.agentId}/mutations?limit=5`)
+          .then(r => r.json())
+          .then((mut: MutationRow[]) => setMutations(prev => ({ ...prev, [a.agentId]: mut })))
+          .catch(() => {});
+      });
+    }).catch(() => {});
+  }, 5000);
 
   return (
     <div className="p-6 space-y-4">

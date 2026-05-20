@@ -5,6 +5,7 @@ import com.agentic.trading.ai.dto.ExtractedNewsEvent;
 import com.agentic.trading.ai.extraction.NewsEventExtractor;
 import com.agentic.trading.beliefs.service.BeliefMutationService;
 import com.agentic.trading.news.entity.NewsArticle;
+import com.agentic.trading.news.parser.TickerExtractor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -37,13 +38,13 @@ class AiOrchestrationServiceTest {
         extractor = Mockito.mock(NewsEventExtractor.class);
         beliefMutationService = Mockito.mock(BeliefMutationService.class);
         eventPublisher = Mockito.mock(com.agentic.trading.eventsourcing.publisher.CognitiveEventPublisher.class);
-        svc = new AiOrchestrationService(props, extractor, beliefMutationService, eventPublisher);
+        svc = new AiOrchestrationService(props, extractor, beliefMutationService, eventPublisher, new TickerExtractor());
     }
 
     private NewsArticle article(double relevance) {
         return NewsArticle.builder()
             .id(UUID.randomUUID()).scrapedAt(Instant.now())
-            .sourceName("rss").title("Title").content("Body").url("https://x")
+            .sourceName("rss").title("Reliance Industries Q4 earnings beat").content("Reliance reported strong quarterly profit growth").url("https://x")
             .relevanceScore(relevance).build();
     }
 

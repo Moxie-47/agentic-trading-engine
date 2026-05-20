@@ -7,6 +7,7 @@ import com.agentic.trading.beliefs.service.BeliefMutationService;
 import com.agentic.trading.eventsourcing.entity.CognitiveEventType;
 import com.agentic.trading.eventsourcing.publisher.CognitiveEventPublisher;
 import com.agentic.trading.news.entity.NewsArticle;
+import com.agentic.trading.news.parser.TickerExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -16,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -35,12 +37,29 @@ public class AiOrchestrationService {
     private final NewsEventExtractor extractor;
     private final BeliefMutationService beliefMutationService;
     private final CognitiveEventPublisher eventPublisher;
+    private final TickerExtractor tickerExtractor;
+
+    private static final Set<String> LLM_GATE_KEYWORDS = Set.of(
+        "reliance", "tcs", "infosys", "hdfc", "icici", "sbi", "kotak",
+        "airtel", "bharti", "wipro", "hcl", "axis", "maruti", "tata",
+        "sunpharma", "sun pharma", "titan", "adani", "ongc", "ntpc",
+        "jsw", "mahindra", "bajaj", "cipla", "britannia", "hindalco",
+        "nifty", "sensex", "rbi", "monetary policy", "repo rate",
+        "inflation", "gdp", "fiscal", "tariff", "crude", "fed",
+        "banking", "pharma", "auto", "fmcg", "energy", "metal",
+        "realty", "infra", "earnings", "quarterly", "q1", "q2", "q3", "q4",
+        "profit", "revenue", "buyback", "dividend", "merger", "acquisition"
+    );
 
     @Async("virtualThreadExecutor")
     public CompletableFuture<Optional<ExtractedNewsEvent>> extractIfEligible(NewsArticle article,
                                                                               UUID causationEventId) {
         if (!props.isEnabled()) return CompletableFuture.completedFuture(Optional.empty());
         if (article.getRelevanceScore() == null || article.getRelevanceScore() < 0.7) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        if (!passesKeywordGate(article)) {
+            log.debug("[AI] keyword gate filtered: {}", article.getTitle());
             return CompletableFuture.completedFuture(Optional.empty());
         }
         Optional<ExtractedNewsEvent> extracted =
@@ -66,11 +85,22 @@ public class AiOrchestrationService {
 
             List<String> tickers = event.getTickers();
             if (tickers != null) {
-                for (String t : tickers) {
-                    if (t == null || t.isBlank()) continue;
-                    beliefMutationService.mutateTickerBullish(
-                        t, sentiment * 0.15, aiReliability,
-                        "AiOrchestrationService", reasoning, causationEventId);
+                for (String raw : tickers) {
+                    if (raw == null || raw.isBlank()) continue;
+                    String t = tickerExtractor.resolve(raw);
+                    if (t == null) {
+                        log.debug("[AI] unresolved ticker '{}' from LLM — skipping", raw);
+                        continue;
+                    }
+                    if (sentiment > 0) {
+                        beliefMutationService.mutateTickerBullish(
+                            t, sentiment * 0.15, aiReliability,
+                            "AiOrchestrationService", reasoning, causationEventId);
+                    } else {
+                        beliefMutationService.mutateTickerBearish(
+                            t, Math.abs(sentiment) * 0.15, aiReliability,
+                            "AiOrchestrationService", reasoning, causationEventId);
+                    }
                 }
             }
             List<String> sectors = event.getSectors();
@@ -117,6 +147,16 @@ public class AiOrchestrationService {
         } catch (Exception e) {
             log.debug("[AI] failed to publish extraction event: {}", e.getMessage());
         }
+    }
+
+    private boolean passesKeywordGate(NewsArticle article) {
+        String text = ((article.getTitle() != null ? article.getTitle() : "")
+            + " " + (article.getContent() != null ? article.getContent().substring(0,
+                Math.min(500, article.getContent().length())) : "")).toLowerCase();
+        for (String kw : LLM_GATE_KEYWORDS) {
+            if (text.contains(kw)) return true;
+        }
+        return false;
     }
 
     private double clamp(double v) {

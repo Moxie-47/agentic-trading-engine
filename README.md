@@ -28,17 +28,56 @@ cd frontend && npm install && npm run dev      # 3. Frontend (:3000)
 
 Backend: http://localhost:8080 — Frontend: http://localhost:3000 — SearXNG: http://localhost:8888
 
+### First-time flow
+
+1. `./start.sh` — starts Docker, LM Studio, backend, frontend
+2. Open http://localhost:3000 — **redirected to Kite login page**
+3. Complete Zerodha OAuth → **redirected to Trading Analysis dashboard**
+4. System auto-bootstraps: fetches 9780 NSE instruments → resolves 33 tracked tokens → connects ticker
+5. At 9:15 AM IST, ticks flow → candles aggregate → beliefs mutate → hypotheses generate → paper trades execute
+
+### Kite Auth Gate
+
+The frontend **redirects to `/zerodha/login` if Kite is not connected**. No pages are accessible until OAuth is completed. After login, you're redirected to the Trading Analysis dashboard. The auth check polls every 3 seconds so the redirect happens automatically once OAuth completes.
+
+### Intraday constraints
+
+- **Market hours only**: Hypotheses generated 9:15–15:00 IST, no entries outside this window
+- **Auto square-off**: All positions closed at **15:15 IST**
+- **Max 5 concurrent positions**
+- **Max 2 positions per sector**
+- **Kill switch**: Trip manually from Trading Analysis page to halt all entries
+
+### AI (LM Studio)
+
+The system uses a local LLM (qwen3.5-9b via LM Studio) for news event extraction:
+- Rate limited to 5 extractions/minute
+- Semaphore of 2 concurrent LLM calls (queued, not dropped)
+- Extracts: event type, tickers, sectors, sentiment, confidence, key facts
+- Results published as `AI_EXTRACTED` cognitive events visible in Event Stream
+- Timeout: 120s per request
+
+### Paper trading
+
+- **LONG**: bullish confidence > 72%, sector momentum > 52%, contradiction < 30%
+- **SHORT**: bearish confidence > 72%, sector momentum < 48% (weak sector), contradiction < 30%
+- **Position sizing**: `capital% = confidence × 50` (rounded). Total capital: ₹50,000
+- **Stop loss**: 1% (LONG: below entry, SHORT: above entry)
+- **Target**: 2% (LONG: above entry, SHORT: below entry)
+- **Exit engine** (8 checks every 30s): hard SL, target, hypothesis invalidated, contradiction spike > 50%, bullish collapse < 40%, PANIC regime, time-based 15:15, trailing stop after +1%
+
 ## End-to-end smoke
 
-After `docker-compose up -d` and `./mvnw spring-boot:run`:
+After `./start.sh` and Kite OAuth:
 
 ```bash
 curl http://localhost:8080/actuator/health        # {"status":"UP"}
-curl http://localhost:8080/api/system/health      # market regime + counts
-curl http://localhost:8080/api/beliefs/sectors    # 9 pre-seeded sectors
-curl http://localhost:8080/api/propagation/graph  # 42 dependency edges
-curl http://localhost:8080/api/agents             # 5 registered agents
-curl http://localhost:8080/api/ai/status          # {"enabled":false,...}
+curl http://localhost:8080/api/kite/status         # {"hasActiveSession":true,...}
+curl http://localhost:8080/api/beliefs/sectors     # 9 pre-seeded sectors
+curl http://localhost:8080/api/beliefs/tickers     # 35 tracked tickers
+curl http://localhost:8080/api/hypotheses/active   # active trade signals
+curl http://localhost:8080/api/positions/open      # open paper positions
+curl http://localhost:8080/api/ai/status           # {"enabled":true,"model":"qwen3.5-9b",...}
 ```
 
 ## Required environment variables
@@ -82,9 +121,10 @@ metadata are returned to the frontend.
 ### SearXNG
 - `SEARXNG_BASE_URL=http://localhost:8888`
 
-### Ollama (Phase 14 — disabled by default; install Ollama locally if you want to enable)
-- `OLLAMA_BASE_URL=http://localhost:11434`
-- `OLLAMA_MODEL=qwen2.5:7b`
+### LM Studio (AI extraction — enabled by default via `start.sh`)
+- `LLM_BASE_URL=http://localhost:1234/v1` (LM Studio default)
+- `LLM_MODEL=qwen3.5-9b` (or any model loaded in LM Studio)
+- `LLM_API_KEY=lm-studio` (default, no real key needed)
 
 ### Spring
 - `SPRING_PROFILES_ACTIVE=local`

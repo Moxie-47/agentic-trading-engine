@@ -16,7 +16,7 @@ public class RecursivePositionSizer {
 
     private final ConfidenceWeightedAllocator allocator;
 
-    @Value("${trading.position-sizer.max-stretch:2000}")
+    @Value("${trading.position-sizer.max-stretch:5000}")
     private double maxStretch;
 
     public int sharesFor(TradeHypothesis h, double entryPrice) {

@@ -58,6 +58,9 @@ public class ConfidenceDecayService {
             double age = minutesSince(t.getUpdatedAt(), now);
             t.setBullishConfidence(decay(t.getBullishConfidence(), age));
             t.setBearishConfidence(decay(t.getBearishConfidence(), age));
+            if (t.getContradictionScore() != null && t.getContradictionScore() > 0) {
+                t.setContradictionScore(Math.max(0, t.getContradictionScore() * Math.exp(-lambda * 10 * age)));
+            }
             tickerRepo.save(t);
         });
 

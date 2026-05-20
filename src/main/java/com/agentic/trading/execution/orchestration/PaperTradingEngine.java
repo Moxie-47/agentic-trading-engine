@@ -36,6 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -79,8 +81,10 @@ public class PaperTradingEngine {
     @Value("${trading.paper-trading:true}")
     private boolean paperTradingMode;
 
-    @Scheduled(fixedRate = 300_000, initialDelay = 120_000)
+    @Scheduled(fixedRate = 60_000, initialDelay = 60_000)
     public void evaluateEntries() {
+        LocalTime now = LocalTime.now(ZoneId.of("Asia/Kolkata"));
+        if (now.isBefore(LocalTime.of(9, 15)) || now.isAfter(LocalTime.of(15, 0))) return;
         for (TradeHypothesis h : hypothesisRepo.findByStateIn(
             List.of(HypothesisState.REINFORCED, HypothesisState.STABLE))) {
             self.enterIfFresh(h.getId());
@@ -155,8 +159,8 @@ public class PaperTradingEngine {
             .quantity(quantity)
             .entryPrice(entryPrice)
             .currentPrice(entryPrice)
-            .stopLoss(h.getStopLossHint() != null ? h.getStopLossHint() : entryPrice * 0.99)
-            .target(h.getTargetHint() != null ? h.getTargetHint() : entryPrice * 1.02)
+            .stopLoss(h.getStopLossHint() != null && h.getStopLossHint() > 0 ? h.getStopLossHint() : entryPrice * 0.99)
+            .target(h.getTargetHint() != null && h.getTargetHint() > 0 ? h.getTargetHint() : entryPrice * 1.02)
             .state(PositionState.ACTIVE)
             .hypothesisId(h.getId())
             .capitalDeployed(quantity * entryPrice)

@@ -19,6 +19,9 @@ public interface TickerBeliefStateRepository extends JpaRepository<TickerBeliefS
     @Query("select t from TickerBeliefState t where t.bullishConfidence > :threshold")
     List<TickerBeliefState> findByBullishConfidenceGreaterThan(@Param("threshold") double threshold);
 
+    @Query("select t from TickerBeliefState t where t.bearishConfidence > :threshold")
+    List<TickerBeliefState> findByBearishConfidenceGreaterThan(@Param("threshold") double threshold);
+
     @Query("select t from TickerBeliefState t where t.contradictionScore > :threshold")
     List<TickerBeliefState> findByContradictionScoreGreaterThan(@Param("threshold") double threshold);
 

@@ -43,9 +43,15 @@ public class NewsToBeliefBridge {
 
         if (article.getTickersMentioned() != null) {
             for (String ticker : article.getTickersMentioned()) {
-                beliefMutationService.mutateTickerBullish(
-                    ticker, sentiment * 0.25, reliability,
-                    "NewsToBeliefBridge", reasoning, causationEventId);
+                if (sentiment > 0) {
+                    beliefMutationService.mutateTickerBullish(
+                        ticker, sentiment * 0.25, reliability,
+                        "NewsToBeliefBridge", reasoning, causationEventId);
+                } else {
+                    beliefMutationService.mutateTickerBearish(
+                        ticker, Math.abs(sentiment) * 0.25, reliability,
+                        "NewsToBeliefBridge", reasoning, causationEventId);
+                }
             }
         }
 

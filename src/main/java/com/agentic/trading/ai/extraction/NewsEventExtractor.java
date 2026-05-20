@@ -45,8 +45,17 @@ public class NewsEventExtractor {
             return Optional.empty();
         }
         String prompt = """
-            You are a financial market analyst. Extract structured information from this news article.
+            You are a financial market analyst specializing in Indian equities.
+            Extract structured information from this news article.
             Return ONLY valid JSON, no explanation, no markdown.
+
+            CRITICAL: For tickers, always use the exact NSE trading symbol.
+            Common mappings: Vodafone Idea -> IDEA, Paytm/One97 -> PAYTM,
+            Oracle Financial -> OFSS, Bharti Airtel -> BHARTIARTL,
+            State Bank of India -> SBIN, Hindustan Unilever -> HINDUNILVR,
+            Larsen & Toubro -> LT, Mahindra & Mahindra -> M&M,
+            Bajaj Auto -> BAJAJ-AUTO, Tech Mahindra -> TECHM,
+            LTIMindtree -> LTIM, Tata Consumer Products -> TATACONSUM.
 
             Article title: %s
 

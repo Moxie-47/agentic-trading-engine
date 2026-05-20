@@ -34,7 +34,7 @@ public class CognitiveEvent {
     @Column(name = "event_type", nullable = false)
     private CognitiveEventType eventType;
 
-    @Column(name = "aggregate_id", nullable = false)
+    @Column(name = "aggregate_id", nullable = false, columnDefinition = "TEXT")
     private String aggregateId;
 
     @Column(name = "aggregate_type", nullable = false)

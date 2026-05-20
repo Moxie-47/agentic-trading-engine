@@ -37,6 +37,7 @@ public class BeliefMutationService {
     private final CognitiveEventPublisher eventPublisher;
     private final SimpMessagingTemplate broker;
     private final ApplicationEventPublisher applicationEventPublisher;
+    private final BeliefCircuitBreaker circuitBreaker;
 
     @Value("${trading.belief.dampening-factor:0.75}")
     private double dampeningFactor;
@@ -50,6 +51,7 @@ public class BeliefMutationService {
     @Transactional
     public void mutateMarketBullish(double delta, double reliabilityScore,
                                      String sourceAgent, String reasoning, UUID causationId) {
+        if (!circuitBreaker.allowMutation("MARKET")) return;
         MarketBeliefState state = marketRepo.findSingleton();
         double effectiveDelta = delta * reliabilityScore * dampeningFactor;
         double oldVal = state.getBullishConfidence();
@@ -76,6 +78,7 @@ public class BeliefMutationService {
     @Transactional
     public void mutateMarketBearish(double delta, double reliabilityScore,
                                      String sourceAgent, String reasoning, UUID causationId) {
+        if (!circuitBreaker.allowMutation("MARKET")) return;
         MarketBeliefState state = marketRepo.findSingleton();
         double effectiveDelta = delta * reliabilityScore * dampeningFactor;
         double oldVal = state.getBearishConfidence();
@@ -92,6 +95,7 @@ public class BeliefMutationService {
     @Transactional
     public void mutateSectorMomentum(String sector, double delta, double reliabilityScore,
                                       String sourceAgent, String reasoning, UUID causationId) {
+        if (!circuitBreaker.allowMutation(sector)) return;
         SectorBeliefState state = sectorRepo.findBySectorName(sector).orElse(null);
         if (state == null) {
             log.debug("[BELIEF] unknown sector {} — skipping mutation", sector);
@@ -120,8 +124,13 @@ public class BeliefMutationService {
     @Transactional
     public void mutateTickerBullish(String symbol, double delta, double reliabilityScore,
                                      String sourceAgent, String reasoning, UUID causationId) {
-        TickerBeliefState state = tickerRepo.findBySymbol(symbol)
-            .orElseGet(() -> createDefaultTickerBelief(symbol));
+        symbol = normalizeSymbol(symbol);
+        if (!circuitBreaker.allowMutation(symbol)) return;
+        TickerBeliefState state = tickerRepo.findBySymbol(symbol).orElse(null);
+        if (state == null) {
+            log.debug("[BELIEF] unknown ticker {} — skipping mutation", symbol);
+            return;
+        }
 
         double effectiveDelta = delta * reliabilityScore * dampeningFactor;
         double oldVal = state.getBullishConfidence();
@@ -148,8 +157,13 @@ public class BeliefMutationService {
     @Transactional
     public void mutateTickerBearish(String symbol, double delta, double reliabilityScore,
                                      String sourceAgent, String reasoning, UUID causationId) {
-        TickerBeliefState state = tickerRepo.findBySymbol(symbol)
-            .orElseGet(() -> createDefaultTickerBelief(symbol));
+        symbol = normalizeSymbol(symbol);
+        if (!circuitBreaker.allowMutation(symbol)) return;
+        TickerBeliefState state = tickerRepo.findBySymbol(symbol).orElse(null);
+        if (state == null) {
+            log.debug("[BELIEF] unknown ticker {} — skipping mutation", symbol);
+            return;
+        }
 
         double effectiveDelta = delta * reliabilityScore * dampeningFactor;
         double oldVal = state.getBearishConfidence();
@@ -164,10 +178,12 @@ public class BeliefMutationService {
         broadcast("TICKER", symbol, "bearish_confidence", oldVal, newVal, sourceAgent, reasoning);
     }
 
-    private TickerBeliefState createDefaultTickerBelief(String symbol) {
-        TickerBeliefState s = new TickerBeliefState();
-        s.setSymbol(symbol);
-        return tickerRepo.save(s);
+    private String normalizeSymbol(String symbol) {
+        if (symbol == null) return "";
+        symbol = symbol.trim().toUpperCase();
+        if (symbol.endsWith(".NS")) symbol = symbol.substring(0, symbol.length() - 3);
+        if (symbol.endsWith(".BO")) symbol = symbol.substring(0, symbol.length() - 3);
+        return symbol;
     }
 
     private double clamp(double v) {

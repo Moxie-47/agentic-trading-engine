@@ -47,6 +47,8 @@ public class KiteTickerClient {
     private final TickerFeedGuard feedGuard;
 
     private volatile KiteTicker ticker;
+    private final java.util.concurrent.atomic.AtomicLong tickCount = new java.util.concurrent.atomic.AtomicLong();
+    private volatile boolean firstTickLogged = false;
 
     @PostConstruct
     public void start() {
@@ -113,6 +115,15 @@ public class KiteTickerClient {
             ticker.setOnTickerArrivalListener(new OnTicks() {
                 @Override
                 public void onTicks(ArrayList<Tick> ticks) {
+                    if (ticks != null && !ticks.isEmpty()) {
+                        tickCount.addAndGet(ticks.size());
+                        if (!firstTickLogged) {
+                            firstTickLogged = true;
+                            Tick first = ticks.get(0);
+                            log.info("[KITE] first tick received! token={} ltp={} vol={}",
+                                first.getInstrumentToken(), first.getLastTradedPrice(), first.getVolumeTradedToday());
+                        }
+                    }
                     persist(ticks);
                 }
             });
@@ -129,6 +140,14 @@ public class KiteTickerClient {
     public void reconnect() {
         stop();
         start();
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 30_000, initialDelay = 30_000)
+    public void logTickStats() {
+        long count = tickCount.getAndSet(0);
+        if (count > 0) {
+            log.info("[KITE] ticks received: {} in last 30s", count);
+        }
     }
 
     @PreDestroy

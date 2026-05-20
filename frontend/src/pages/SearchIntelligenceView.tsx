@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '../hooks/usePolling';
 
 interface Session {
   id: string;
@@ -30,7 +31,7 @@ export default function SearchIntelligenceView() {
   const [ticker, setTicker] = useState('');
 
   const loadSessions = () => fetch('/api/intelligence/sessions?limit=30').then(r => r.json()).then(setSessions).catch(() => {});
-  useEffect(() => { loadSessions(); const id = setInterval(loadSessions, 15000); return () => clearInterval(id); }, []);
+  usePolling(loadSessions, 5000);
 
   const open = (id: string) => {
     setActive(id);

@@ -14,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
@@ -28,9 +27,11 @@ import java.util.Map;
  *
  * Endpoints intentionally never return the access_token — only metadata. The
  * token stays on the server, persisted in {@code kite_sessions}.
+ *
+ * Also serves {@code /api/kite/status} as a convenience alias so callers
+ * that omit the {@code /auth} segment don't generate 404 stack traces.
  */
 @RestController
-@RequestMapping(ApiPaths.KITE + "/auth")
 @RequiredArgsConstructor
 @Slf4j
 public class KiteAuthController {
@@ -38,7 +39,7 @@ public class KiteAuthController {
     private final KiteProperties props;
     private final KiteSessionManager sessionManager;
 
-    @GetMapping("/login-url")
+    @GetMapping(ApiPaths.KITE + "/auth/login-url")
     public Map<String, Object> loginUrl() {
         if (props.getApiKey() == null || props.getApiKey().isBlank()) {
             return Map.of(
@@ -54,7 +55,7 @@ public class KiteAuthController {
         );
     }
 
-    @GetMapping("/status")
+    @GetMapping({ApiPaths.KITE + "/auth/status", ApiPaths.KITE + "/status"})
     public Map<String, Object> status() {
         Map<String, Object> out = new HashMap<>();
         out.put("apiKeyConfigured", props.getApiKey() != null && !props.getApiKey().isBlank());
@@ -72,7 +73,7 @@ public class KiteAuthController {
         return out;
     }
 
-    @PostMapping("/exchange")
+    @PostMapping(ApiPaths.KITE + "/auth/exchange")
     public ResponseEntity<Map<String, Object>> exchange(@RequestBody ExchangeRequest req) {
         if (req == null || req.getRequestToken() == null || req.getRequestToken().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "requestToken is required"));

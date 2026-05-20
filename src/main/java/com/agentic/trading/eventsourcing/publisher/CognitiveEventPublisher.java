@@ -48,7 +48,7 @@ public class CognitiveEventPublisher {
 
         CognitiveEvent event = CognitiveEvent.builder()
             .eventType(type)
-            .aggregateId(aggregateId)
+            .aggregateId(truncate(aggregateId, 512))
             .aggregateType(aggregateType)
             .payload(serialize(payload))
             .sourceAgent(sourceAgent)
@@ -73,6 +73,11 @@ public class CognitiveEventPublisher {
         }
 
         return event;
+    }
+
+    private String truncate(String value, int maxLen) {
+        if (value == null) return "";
+        return value.length() <= maxLen ? value : value.substring(0, maxLen);
     }
 
     private String serialize(Object payload) {

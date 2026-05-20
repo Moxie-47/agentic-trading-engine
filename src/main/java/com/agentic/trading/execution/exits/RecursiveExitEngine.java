@@ -62,7 +62,7 @@ public class RecursiveExitEngine {
             return ExitDecision.exit("Market regime PANIC");
         }
         LocalTime now = LocalTime.now(ZoneId.of("Asia/Kolkata"));
-        if (now.isAfter(LocalTime.of(15, 20))) {
+        if (now.isAfter(LocalTime.of(15, 15))) {
             return ExitDecision.exit("Time-based exit (market closing)");
         }
         if (position.getEntryPrice() != null && position.getEntryPrice() > 0) {

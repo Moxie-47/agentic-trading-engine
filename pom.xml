@@ -117,6 +117,13 @@
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
+        <!-- Netty macOS native DNS resolver (silences the DNS fallback warning on Apple Silicon) -->
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-resolver-dns-native-macos</artifactId>
+            <classifier>osx-aarch_64</classifier>
+        </dependency>
+
         <!-- HTTP scraping -->
         <dependency>
             <groupId>org.jsoup</groupId>

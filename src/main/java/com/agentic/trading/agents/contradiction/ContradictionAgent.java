@@ -29,6 +29,7 @@ public class ContradictionAgent extends AbstractCognitiveAgent {
     private final CandleRepository candleRepository;
 
     private static final double CONTRADICTION_THRESHOLD = 0.70;
+    private static final double PRICE_DECLINE_THRESHOLD = -1.5;
     private static final double PULL_STRENGTH = 0.12;
 
     @Override public String agentId() { return "contradiction-agent"; }
@@ -47,7 +48,7 @@ public class ContradictionAgent extends AbstractCognitiveAgent {
                 List<Candle> candles = candleRepository.findRecentBySymbol(t.getSymbol(), "5m", 10);
                 if (candles.size() < 5) continue;
                 double pct = pctChange(candles, 5);
-                if (pct < -0.3) {
+                if (pct < PRICE_DECLINE_THRESHOLD) {
                     String reason = String.format(
                         "%s bullish=%.2f but price changed %.2f%%",
                         t.getSymbol(), t.getBullishConfidence(), pct);

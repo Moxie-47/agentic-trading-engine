@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { usePolling } from '../hooks/usePolling';
 
 interface HeatmapRow {
   symbol: string;
@@ -18,12 +19,7 @@ function colorFor(value: number) {
 export default function ConfidenceHeatmap() {
   const [rows, setRows] = useState<HeatmapRow[]>([]);
 
-  useEffect(() => {
-    const load = () => fetch('/api/beliefs/heatmap').then(r => r.json()).then(setRows).catch(() => {});
-    load();
-    const id = setInterval(load, 15000);
-    return () => clearInterval(id);
-  }, []);
+  usePolling(() => fetch('/api/beliefs/heatmap').then(r => r.json()).then(setRows).catch(() => {}), 5000);
 
   if (rows.length === 0) {
     return <div className="p-6 text-slate-400">no ticker beliefs yet — heatmap populates as agents and news create them.</div>;
