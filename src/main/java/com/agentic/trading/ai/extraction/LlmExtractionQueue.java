@@ -109,6 +109,7 @@ public class LlmExtractionQueue {
                     break;
                 }
                 log.warn("[AI-QUEUE] task failed: {}", e.getMessage());
+                try { task.callback().accept(Optional.empty()); } catch (Exception cb) { /* ignore */ }
             }
         }
         log.debug("[AI-QUEUE] consumer exited");

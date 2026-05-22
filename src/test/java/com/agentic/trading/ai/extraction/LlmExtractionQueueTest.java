@@ -41,19 +41,25 @@ class LlmExtractionQueueTest {
 
     @Test
     void drops_when_queue_full() throws InterruptedException {
-        CountDownLatch block = new CountDownLatch(1);
-        // capacity 1 so queue fills immediately while consumer is blocked
+        CountDownLatch entered = new CountDownLatch(1); // consumer signals it entered rate limiter
+        CountDownLatch release = new CountDownLatch(1); // test signals consumer to continue
+
         LlmExtractionQueue q = new LlmExtractionQueue(1, () -> {
-            try { block.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            entered.countDown(); // signal: consumer is now blocked here
+            try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         });
-        Thread.sleep(50); // let consumer start and block on rate limiter
-        q.offer(() -> Optional.empty()); // consumer takes this
-        Thread.sleep(50); // consumer now blocked inside rate limiter
-        q.offer(() -> Optional.empty()); // fills queue
-        boolean accepted = q.offer(() -> Optional.empty()); // should be dropped
+
+        // consumer picks up first task and enters rate limiter (blocks)
+        q.offer(() -> Optional.empty());
+        assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue(); // wait until consumer is blocked
+
+        // now fill the queue (capacity 1)
+        q.offer(() -> Optional.empty());
+        // this one should be dropped
+        boolean accepted = q.offer(() -> Optional.empty());
 
         assertThat(accepted).isFalse();
-        block.countDown();
+        release.countDown(); // unblock consumer
         q.shutdown();
     }
 
