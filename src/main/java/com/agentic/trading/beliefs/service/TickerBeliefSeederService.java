@@ -44,6 +44,9 @@ public class TickerBeliefSeederService {
     private static Map<String, String> buildSectorMap() {
         Map<String, String> m = new HashMap<>();
         for (String s : new String[]{"TCS","INFY","WIPRO","HCLTECH","LTIM","TECHM"}) m.put(s, "IT");
+        for (String s : new String[]{"PERSISTENT","COFORGE","MPHASIS","LTTS"}) m.put(s, "IT");
+        m.put("COLPAL", "FMCG");
+        m.put("IRCON", "INFRA");
         for (String s : new String[]{"HDFCBANK","ICICIBANK","AXISBANK","KOTAKBANK","SBIN","INDUSINDBK"}) m.put(s, "BANKING");
         for (String s : new String[]{"SUNPHARMA","DIVISLAB","DRREDDY","CIPLA"}) m.put(s, "PHARMA");
         for (String s : new String[]{"MARUTI","TATAMOTORS","EICHERMOT","BAJAJ-AUTO","HEROMOTOCO"}) m.put(s, "AUTO");

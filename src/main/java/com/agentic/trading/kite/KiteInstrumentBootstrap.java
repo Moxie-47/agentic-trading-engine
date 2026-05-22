@@ -41,7 +41,8 @@ public class KiteInstrumentBootstrap {
         "RELIANCE", "ONGC", "BPCL",
         "HINDUNILVR", "ITC", "NESTLEIND", "BRITANNIA",
         "LT", "ULTRACEMCO",
-        "NTPC", "BHARTIARTL"
+        "NTPC", "BHARTIARTL",
+        "PERSISTENT", "COFORGE", "MPHASIS", "LTTS", "COLPAL", "IRCON"
     );
 
     @EventListener(ApplicationReadyEvent.class)
@@ -97,6 +98,9 @@ public class KiteInstrumentBootstrap {
         if (props.getInstrumentTokens() == null || props.getInstrumentTokens().isEmpty()) {
             log.info("[KITE_INSTRUMENTS] session acquired, bootstrapping instruments...");
             bootstrap();
+        } else {
+            log.info("[KITE_INSTRUMENTS] session acquired, reconnecting ticker with new token...");
+            tickerClient.reconnect();
         }
     }
 }

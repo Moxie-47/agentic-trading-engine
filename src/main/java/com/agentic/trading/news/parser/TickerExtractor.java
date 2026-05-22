@@ -28,7 +28,8 @@ public class TickerExtractor {
         "JSWSTEEL","M&M","BAJAJFINSV","DIVISLAB","DRREDDY",
         "EICHERMOT","GRASIM","HEROMOTOCO","INDUSINDBK","BPCL",
         "BRITANNIA","CIPLA","HDFCLIFE","SBILIFE","UPL",
-        "APOLLOHOSP","BAJAJ-AUTO","HINDALCO","TATACONSUM","LTIM"
+        "APOLLOHOSP","BAJAJ-AUTO","HINDALCO","TATACONSUM","LTIM",
+        "PERSISTENT","COFORGE","MPHASIS","LTTS","COLPAL","IRCON"
     );
 
     private static final Map<String, String> NAME_TO_TICKER;
@@ -131,6 +132,17 @@ public class TickerExtractor {
         m.put("life insurance corporation", "LICI");
         m.put("hal", "HAL");
         m.put("hindustan aeronautics", "HAL");
+        m.put("persistent systems", "PERSISTENT");
+        m.put("persistent", "PERSISTENT");
+        m.put("coforge", "COFORGE");
+        m.put("mphasis", "MPHASIS");
+        m.put("lnt technology services", "LTTS");
+        m.put("l&t technology services", "LTTS");
+        m.put("colgate palmolive", "COLPAL");
+        m.put("colgate-palmolive", "COLPAL");
+        m.put("colgate", "COLPAL");
+        m.put("ircon international", "IRCON");
+        m.put("ircon", "IRCON");
         NAME_TO_TICKER = Map.copyOf(m);
     }
 
