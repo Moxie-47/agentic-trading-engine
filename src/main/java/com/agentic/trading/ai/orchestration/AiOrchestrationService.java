@@ -2,6 +2,7 @@ package com.agentic.trading.ai.orchestration;
 
 import com.agentic.trading.ai.config.AiProperties;
 import com.agentic.trading.ai.dto.ExtractedNewsEvent;
+import com.agentic.trading.ai.extraction.LlmExtractionQueue;
 import com.agentic.trading.ai.extraction.NewsEventExtractor;
 import com.agentic.trading.beliefs.service.BeliefMutationService;
 import com.agentic.trading.eventsourcing.entity.CognitiveEventType;
@@ -38,6 +39,7 @@ public class AiOrchestrationService {
     private final BeliefMutationService beliefMutationService;
     private final CognitiveEventPublisher eventPublisher;
     private final TickerExtractor tickerExtractor;
+    private final LlmExtractionQueue extractionQueue;
 
     private static final Set<String> LLM_GATE_KEYWORDS = Set.of(
         "reliance", "tcs", "infosys", "hdfc", "icici", "sbi", "kotak",
@@ -62,13 +64,14 @@ public class AiOrchestrationService {
             log.debug("[AI] keyword gate filtered: {}", article.getTitle());
             return CompletableFuture.completedFuture(Optional.empty());
         }
-        Optional<ExtractedNewsEvent> extracted =
-            extractor.extract(article.getTitle(), article.getContent());
-        extracted.ifPresent(ev -> {
-            publishAiEvent(article, ev);
-            applyExtractedEventToBeliefs(article, ev, causationEventId);
-        });
-        return CompletableFuture.completedFuture(extracted);
+        extractionQueue.offer(
+            () -> extractor.extractNow(article.getTitle(), article.getContent()),
+            result -> result.ifPresent(ev -> {
+                publishAiEvent(article, ev);
+                applyExtractedEventToBeliefs(article, ev, causationEventId);
+            })
+        );
+        return CompletableFuture.completedFuture(Optional.empty());
     }
 
     private void applyExtractedEventToBeliefs(NewsArticle article,
