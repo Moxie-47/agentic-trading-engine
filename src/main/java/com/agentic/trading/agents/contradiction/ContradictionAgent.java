@@ -29,8 +29,9 @@ public class ContradictionAgent extends AbstractCognitiveAgent {
     private final CandleRepository candleRepository;
 
     private static final double CONTRADICTION_THRESHOLD = 0.70;
-    private static final double PRICE_DECLINE_THRESHOLD = -1.5;
+    private static final double PRICE_DECLINE_THRESHOLD = -0.30;
     private static final double PULL_STRENGTH = 0.12;
+    private static final int CONTRADICTION_BARS = 3;
 
     @Override public String agentId() { return "contradiction-agent"; }
     @Override public String displayName() { return "Contradiction Agent"; }
@@ -44,30 +45,35 @@ public class ContradictionAgent extends AbstractCognitiveAgent {
     @Scheduled(fixedRate = 30_000, initialDelay = 25_000)
     public void evaluate() {
         if (!isWithinMarketHours()) return;
+        boolean anyMutated = false;
         try {
             for (TickerBeliefState t : tickerRepo.findByBullishConfidenceGreaterThan(CONTRADICTION_THRESHOLD)) {
                 List<Candle> candles = candleRepository.findRecentBySymbol(t.getSymbol(), "5m", 10);
-                if (candles.size() < 5) continue;
-                double pct = pctChange(candles, 5);
+                if (candles.size() < CONTRADICTION_BARS) continue;
+                double pct = pctChange(candles, CONTRADICTION_BARS);
                 if (pct < PRICE_DECLINE_THRESHOLD) {
                     String reason = String.format(
                         "%s bullish=%.2f but price changed %.2f%%",
                         t.getSymbol(), t.getBullishConfidence(), pct);
-                    mutateTicker(t.getSymbol(), -PULL_STRENGTH * 1.5,
-                        "Contradiction: high confidence but declining price", null);
-                    eventPublisher.publish(CognitiveEventType.CONTRADICTION_DETECTED,
-                        t.getSymbol(), "TICKER",
-                        Map.of("symbol", t.getSymbol(),
-                               "bullishConfidence", t.getBullishConfidence(),
-                               "priceChangePct", pct,
-                               "reasoning", reason),
-                        agentId(), null);
                     log.warn("[{}] {}", agentId(), reason);
+                    if (!cooldownManager.isInCooldown(agentId())) {
+                        mutateTicker(t.getSymbol(), -PULL_STRENGTH * 1.5,
+                            "Contradiction: high confidence but declining price", null);
+                        eventPublisher.publish(CognitiveEventType.CONTRADICTION_DETECTED,
+                            t.getSymbol(), "TICKER",
+                            Map.of("symbol", t.getSymbol(),
+                                   "bullishConfidence", t.getBullishConfidence(),
+                                   "priceChangePct", pct,
+                                   "reasoning", reason),
+                            agentId(), null);
+                        anyMutated = true;
+                    }
                 }
             }
         } catch (Exception e) {
             log.warn("[{}] evaluate err: {}", agentId(), e.getMessage());
-        } finally {
+        }
+        if (anyMutated) {
             cooldownManager.startCooldown(agentId());
         }
     }
