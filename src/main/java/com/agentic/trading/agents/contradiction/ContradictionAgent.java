@@ -56,7 +56,8 @@ public class ContradictionAgent extends AbstractCognitiveAgent {
                         "%s bullish=%.2f but price changed %.2f%%",
                         t.getSymbol(), t.getBullishConfidence(), pct);
                     log.warn("[{}] {}", agentId(), reason);
-                    if (!cooldownManager.isInCooldown(agentId())) {
+                    boolean notInCooldown = !cooldownManager.isInCooldown(agentId());
+                    if (notInCooldown) {
                         mutateTicker(t.getSymbol(), -PULL_STRENGTH * 1.5,
                             "Contradiction: high confidence but declining price", null);
                         eventPublisher.publish(CognitiveEventType.CONTRADICTION_DETECTED,

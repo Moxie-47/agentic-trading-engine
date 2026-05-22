@@ -14,7 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.mockito.Mockito.doReturn;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -35,7 +38,7 @@ class ContradictionAgentTest {
     @Mock SimpMessagingTemplate broker;
     @Mock AgentMutationRepository mutationRepository;
 
-    @InjectMocks ContradictionAgent agent;
+    @Spy @InjectMocks ContradictionAgent agent;
 
     @BeforeEach
     void setUp() {
@@ -44,6 +47,7 @@ class ContradictionAgentTest {
         ReflectionTestUtils.setField(agent, "cooldownManager", cooldownManager);
         ReflectionTestUtils.setField(agent, "mutationRepository", mutationRepository);
         ReflectionTestUtils.setField(agent, "broker", broker);
+        doReturn(true).when(agent).isWithinMarketHours();
     }
 
     private TickerBeliefState bullishTicker(String symbol) {

@@ -93,7 +93,7 @@ public abstract class AbstractCognitiveAgent implements CognitiveAgent {
 
     protected void setHealth(AgentHealth h) { currentHealth.set(h); }
 
-    protected boolean isWithinMarketHours() {
+    public boolean isWithinMarketHours() {
         java.time.LocalTime now = java.time.LocalTime.now(java.time.ZoneId.of("Asia/Kolkata"));
         return !now.isBefore(java.time.LocalTime.of(9, 15))
             && !now.isAfter(java.time.LocalTime.of(15, 30));
