@@ -3,6 +3,7 @@ package com.agentic.trading.ai.extraction;
 import com.agentic.trading.ai.dto.ExtractedNewsEvent;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -47,6 +48,7 @@ public class LlmExtractionQueue {
     // -------------------------------------------------------------------------
     // Spring constructor — injected by the container
     // -------------------------------------------------------------------------
+    @Autowired
     public LlmExtractionQueue(
             @Value("${trading.ai.queue-capacity:80}") int capacity,
             NewsEventExtractor extractor) {
